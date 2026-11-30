@@ -181,6 +181,8 @@ VSTR = {
     "o_think": {"en": "Thinking", "ru": "Обрабатываю", "es": "Procesando", "pt": "Processando", "de": "Verarbeite", "fr": "Traitement", "zh": "正在处理"},
     "o_pasted": {"en": "Inserted", "ru": "Вставлено", "es": "Insertado", "pt": "Inserido", "de": "Eingefügt", "fr": "Inséré", "zh": "已插入"},
     "o_copied": {"en": "Copied to clipboard", "ru": "Скопировано в буфер", "es": "Copiado al portapapeles", "pt": "Copiado para a área de transferência", "de": "In die Zwischenablage kopiert", "fr": "Copié dans le presse-papiers", "zh": "已复制到剪贴板"},
+    "o_copied_paste": {"en": "Copied — paste with Ctrl+V", "ru": "Скопировано — вставь Ctrl+V", "es": "Copiado — pega con Ctrl+V", "pt": "Copiado — cole com Ctrl+V", "de": "Kopiert — mit Strg+V einfügen", "fr": "Copié — colle avec Ctrl+V", "zh": "已复制——按 Ctrl+V 粘贴"},
+    "o_rec_end": {"en": "Recording stops in %d s", "ru": "Запись остановится через %d с", "es": "La grabación se detiene en %d s", "pt": "A gravação para em %d s", "de": "Aufnahme endet in %d s", "fr": "L’enregistrement s’arrête dans %d s", "zh": "录音将在 %d 秒后停止"},
     "o_answer": {"en": "Answer copied to clipboard", "ru": "Ответ скопирован в буфер", "es": "Respuesta copiada al portapapeles", "pt": "Resposta copiada", "de": "Antwort kopiert", "fr": "Réponse copiée", "zh": "回答已复制到剪贴板"},
     "o_nothing": {"en": "Didn’t catch that", "ru": "Ничего не расслышал", "es": "No te he oído", "pt": "Não entendi", "de": "Nichts verstanden", "fr": "Je n’ai rien entendu", "zh": "没有听清"},
     "o_cancel": {"en": "Cancelled", "ru": "Отменено", "es": "Cancelado", "pt": "Cancelado", "de": "Abgebrochen", "fr": "Annulé", "zh": "已取消"},
@@ -243,13 +245,20 @@ STATE_COLORS = {
     "on": ((46, 224, 150), (0, 224, 255)),        # a key script was switched on
     "off": ((150, 156, 168), (90, 96, 110)),      # ... or off
 }
-LABEL_STATES = {"error", "setup", "done", "started", "on", "off"}
+# "copied" / "answer" got a caption 2026-11-30: a long dictation landed in the clipboard
+# unnoticed and the user thought it was lost (he asked for the notice)
+LABEL_STATES = {"error", "setup", "done", "started", "on", "off", "copied", "answer"}
+# longest dictation; the last REC_WARN_S seconds show a countdown caption
+# (was 300 s with no warning: a 5-minute dictation was cut silently, user 2026-11-30)
+REC_MAX_S = 1800
+REC_WARN_S = 30
+STT_PART_S = 600.0      # longest piece sent to cloud STT in one request
 # instant notices: shown at once (no fade-in), replace whatever notice is on screen,
 # never queue behind it (user 2026-11-25: the script on/off notice must react at once)
 INSTANT_STATES = {"on", "off"}
 # programs whose text fields get the text typed in instead of pasted (voice -> game chat)
 TYPE_INTO_EXES = {"ts4_x64.exe", "ts4_dx9_x64.exe", "ts4.exe"}
-HIDE_AFTER = {"pasted": 2.2, "copied": 3.0, "answer": 4.0, "nothing": 1.6, "cancel": 1.0,
+HIDE_AFTER = {"pasted": 2.2, "copied": 8.0, "answer": 8.0, "nothing": 1.6, "cancel": 1.0,
               "error": 7.0, "setup": 8.0, "done": 6.0, "started": 4.0, "on": 1.4, "off": 1.4}
 
 # ---------------------------------------------------------------------------
@@ -433,6 +442,7 @@ class Overlay:
             if not self.hwnd:
                 self._create()
             self.state, self.title, self.sub = state, title, sub
+            self.label = False
             if rec is not None:
                 self.rec = rec
             self.t_state = time.time()
@@ -452,11 +462,13 @@ class Overlay:
         except Exception as ex:
             self.log("overlay show failed: %r" % ex)
 
-    def update(self, sub=None, title=None):
+    def update(self, sub=None, title=None, label=None):
         if sub is not None:
             self.sub = sub
         if title is not None:
             self.title = title
+        if label is not None:
+            self.label = label           # caption in a state that normally has none
 
     def hide(self, delay=0.0):
         self.hide_at = time.time() + delay
@@ -552,7 +564,7 @@ class Overlay:
         img.alpha_composite(orb, (cx - ob // 2, cy - ob // 2))
         # --- плашка с текстом: только когда без неё не понять, что делать ---
         # (ошибка / «нужно настроить»); в обычной работе — один круг с анимацией
-        if self.state in LABEL_STATES:
+        if self.state in LABEL_STATES or getattr(self, "label", False):
             self._draw_label(img, cx - R - int(12 * s), cy, c1)
         return img
 
@@ -1125,10 +1137,15 @@ class VoiceController:
         else:
             s.lost_key = 0
         d = s.rec.duration
-        if d > 300:
+        if d > REC_MAX_S:
+            self.log("voice: recording reached the %d s limit, stopped" % REC_MAX_S)
             self._stop_recording()
             return
-        self.overlay.update(sub=V("o_listen_sub", "%d:%02d" % (int(d) // 60, int(d) % 60)))
+        sub = V("o_listen_sub", "%d:%02d" % (int(d) // 60, int(d) % 60))
+        if d > REC_MAX_S - REC_WARN_S:
+            self.overlay.update(sub=sub, title=V("o_rec_end", max(1, int(REC_MAX_S - d) + 1)), label=True)
+        else:
+            self.overlay.update(sub=sub)
         self.root.after(40, self._hold_poll)
 
     def _cancel(self, silent=False):
@@ -1236,7 +1253,7 @@ class VoiceController:
             t = time.time()
             try:
                 out = ve.openai_ask(ve.GROQ_URL, qk, ve.GROQ_LLM, self._system_prompt(), text,
-                                    timeout=12, extra=ve.GROQ_LLM_EXTRA)
+                                    timeout=12 + len(text) / 500.0, extra=ve.GROQ_LLM_EXTRA)
                 if out.strip():
                     if runner:
                         runner.cancel()
@@ -1291,11 +1308,25 @@ class VoiceController:
         vs.clip_restore(snap)
         return txt
 
+    def _keep_long_audio(self, wav, dur):
+        """A dictation over a minute is kept as voice_last_long.wav next to the history
+        (overwritten by the next one): if recognition fails, the speech is not lost."""
+        if dur < 60 or not self.get_live("history"):
+            return
+        path = os.path.join(os.path.dirname(self.history_file), "voice_last_long.wav")
+        try:
+            with open(path + ".tmp", "wb") as f:
+                f.write(wav)
+            os.replace(path + ".tmp", path)
+        except OSError as ex:
+            self.log("voice: keeping the long recording failed: %r" % ex)
+
     def _pipeline(self, s):
         t0 = time.time()
         text = ""
         try:
             wav = s.rec.wav_bytes()
+            self._keep_long_audio(wav, getattr(s.rec, "sent_duration", 0.0))
             gm_clean = None
             heard = False
             qk = self._gq_key("stt")
@@ -1303,14 +1334,23 @@ class VoiceController:
                 # Whisper's prompt limit is 224 tokens: a longer vocabulary gets a 400
                 vocab = vocab_cut(self.get_live("stt_prompt"))
                 try:
-                    tr = ve.cloud_transcribe(wav, ve.GROQ_URL, qk, ve.GROQ_STT, self.get_live("lang"),
-                                             vocab, timeout=6 + getattr(s.rec, "sent_duration", 0.0) / 10)
-                    text, heard = ve.clean_transcript(tr), True
+                    dur = getattr(s.rec, "sent_duration", 0.0)
+                    # Groq takes at most 25 MB (~13 min): longer speech goes in 10-min pieces
+                    parts = s.rec.wav_parts(STT_PART_S) if dur > STT_PART_S else [wav]
+                    trs = []
+                    for part in parts:
+                        trs.append(ve.cloud_transcribe(part, ve.GROQ_URL, qk, ve.GROQ_STT,
+                                                       self.get_live("lang"), vocab,
+                                                       timeout=6 + min(dur, STT_PART_S) / 10))
+                    if len(parts) > 1:
+                        self.log("voice: groq stt in %d parts" % len(parts))
+                    text, heard = ve.clean_transcript(" ".join(t.strip() for t in trs)), True
                     self.log("voice: groq stt %.1fs -> %d chars" % (time.time() - t0, len(text)))
                 except ve.VoiceError as ex:
                     self._gq_failed("stt", ex)
                     self.log("voice: groq stt failed (%.1fs): %s" % (time.time() - t0, ex))
-            gk = None if heard else self._gm_key()
+            # Gemini takes the audio inline (request cap ~20 MB): long speech goes to Whisper
+            gk = None if heard or getattr(s.rec, "sent_duration", 0.0) > STT_PART_S else self._gm_key()
             if gk:
                 try:
                     tr, gm_clean = ve.gemini_hear(wav, gk, self.get_live("gm_model"), self.get_live("lang"),
@@ -1371,7 +1411,7 @@ class VoiceController:
             if answer:
                 how = "answer"
             self._history_add(result, how, raw=text if text.strip() != result.strip() else "")
-            title = {"pasted": V("o_pasted"), "copied": V("o_copied"), "answer": V("o_answer")}[how]
+            title = {"pasted": V("o_pasted"), "copied": V("o_copied_paste"), "answer": V("o_answer")}[how]
             self._post("final", state=how, title=warn or title, sub=result)
             self.log("voice: done %s in %.1fs" % (how, time.time() - s.t0))
         except ve.VoiceError as ex:

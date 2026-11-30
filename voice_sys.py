@@ -850,6 +850,25 @@ class Recorder:
         a, b = self.speech_span() if trim else (0, len(self.chunks))
         data = b"".join(self.chunks[a:b])
         self.sent_duration = len(data) / float(self.RATE * 2)
+        return self._wav(data)
+
+    def wav_parts(self, max_s=600.0, look_s=20.0):
+        """The trimmed recording as WAV pieces of at most ~max_s seconds: cloud STT caps
+        the upload (Groq 25 MB = ~13 min at 16 kHz mono). Each cut is made at the
+        quietest chunk of the last look_s seconds before the limit, so no word is split."""
+        a, b = self.speech_span()
+        per = self.CHUNK / 2.0 / self.RATE
+        step, look = max(2, int(max_s / per)), max(1, int(look_s / per))
+        look = min(look, step - 1)
+        cuts, i = [a], a
+        while b - i > step:
+            j = min(range(i + step - look, i + step), key=lambda k: self.chunk_rms[k])
+            cuts.append(j)
+            i = j
+        cuts.append(b)
+        return [self._wav(b"".join(self.chunks[x:y])) for x, y in zip(cuts, cuts[1:])]
+
+    def _wav(self, data):
         bio = io.BytesIO()
         w = wave.open(bio, "wb")
         w.setnchannels(1)

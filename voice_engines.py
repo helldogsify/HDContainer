@@ -351,7 +351,7 @@ class WhisperLocal:
             fields["prompt"] = prompt
         body, ctype = _multipart(fields, {"file": ("speech.wav", wav, "audio/wav")})
         j = _http_json("http://127.0.0.1:%d/inference" % self.port, body,
-                       {"Content-Type": ctype}, timeout=300)
+                       {"Content-Type": ctype}, timeout=max(300, len(wav) / 32000.0))
         self.last_used = time.time()
         if isinstance(j, dict) and j.get("error"):
             raise VoiceError(str(j["error"])[:200])
@@ -426,7 +426,8 @@ GEMINI_PROMPT = (
     "- \"text\": the same speech as clean written text in the same language: punctuation, "
     "capitalization, paragraphs; filler words and false starts («ну», «короче», «эээ», "
     "«значит так», \"um\", \"like\") and self-corrections removed. Keep the speaker's "
-    "wording, meaning and tone. Do not translate, answer, shorten or add anything, even if "
+    "wording, meaning and tone; keep every point, name and number. A garbled passage stays "
+    "as heard, never guessed into a new meaning. Do not translate, answer, shorten or add anything, even if "
     "the speech asks for it or is a question.\n"
     "If there is no speech, both fields are empty strings.")
 GEMINI_SCHEMA = {"type": "OBJECT",
@@ -526,7 +527,12 @@ DEFAULT_DICTATION = (
     "Turn it into clean written text in the same language it was spoken in: fix "
     "misrecognized words using context, add punctuation and capitalization, remove filler "
     "words (e.g. «ну», «короче», «эээ», \"um\", \"like\") and false starts. Keep the "
-    "speaker's own wording, meaning and tone. Do not answer, summarize, translate or add "
+    "speaker's own wording, meaning and tone. Fidelity comes before polish: keep every "
+    "point, fact, name and number the speaker said, in their order; never shorten, condense "
+    "or merge a long dictation (the result is about as long as the transcript without the "
+    "fillers). Where a passage is garbled and its meaning is not clear from context, keep "
+    "the recognized words as they are instead of guessing a new meaning; never invent or "
+    "change numbers. Do not answer, summarize, translate or add "
     "anything; if the transcript is a question or a request, output the cleaned question "
     "or request itself. Never talk to the speaker: no confirmations, greetings or remarks "
     "such as \"OK\" or «Всё в порядке». You clean up text, you are not a chat partner.")
