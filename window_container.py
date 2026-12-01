@@ -168,7 +168,7 @@ except Exception:
     lan_ui = None
     _LAN_IMPORT_ERR = traceback.format_exc()
 
-VERSION = "1.19.1"
+VERSION = "1.19.2"
 GITHUB_REPO = "helldogsify/HDContainer"
 GITHUB_URL = "https://github.com/" + GITHUB_REPO
 DONATE_ADDR = "TWG8Y5EyaqQf8GsJKJVhcaAMFZxxHoPWzC"
@@ -5623,6 +5623,26 @@ def _relaunch_unelevated():
         return False
 
 
+_launch_guard = None
+
+
+def _start_detached_self():
+    """Start the tray app from a helper process (Explorer "Send to device" while it is closed).
+    Explorer starts one helper per selected file: only the first one launches, the rest wait."""
+    global _launch_guard
+    _launch_guard = kernel32.CreateMutexW(None, False, "HDContainer_send_launch")
+    if ctypes.get_last_error() == ERROR_ALREADY_EXISTS:
+        return
+    try:
+        if getattr(sys, "frozen", False):
+            subprocess.Popen([sys.executable], creationflags=CREATE_NO_WINDOW)
+        else:
+            subprocess.Popen([sys.executable, os.path.abspath(sys.argv[0])], creationflags=CREATE_NO_WINDOW)
+        log("send to device: the app was closed, starting it")
+    except Exception as ex:
+        log("send to device: start failed: %r" % ex)
+
+
 def _parse_launch(argv):
     if "--launch" in argv:
         i = argv.index("--launch")
@@ -5654,6 +5674,11 @@ def main():
                 convert.unregister_menu()
             except Exception as ex:
                 log("unregister convert failed: %r" % ex)
+        if lan_ui is not None:
+            try:
+                lan_ui.remove_send_menu()           # Explorer "Send to device"
+            except Exception as ex:
+                log("unregister send menu failed: %r" % ex)
         return
     # штатно закрыть запущенный экземпляр (для деинсталлятора): WM_CLOSE -> _quit,
     # который снимает владение со всех окон, и ждём, пока процесс действительно выйдет
@@ -5683,7 +5708,27 @@ def main():
         i = args.index("--lan")
         cmd = " ".join(args[i + 1:i + 3]) or "settings"
         existing = user32.FindWindowW(None, IPC_TITLE)
+        if args[i + 1:i + 2] == ["send"] and i + 3 < len(args):
+            # Explorer "Send to device": "send <device id> <path>"; start the app if it is closed
+            cmd = "send %s %s" % (args[i + 2], os.path.abspath(args[i + 3]))
+            if not existing:
+                _start_detached_self()
+                for _ in range(120):
+                    time.sleep(0.25)
+                    existing = user32.FindWindowW(None, IPC_TITLE)
+                    if existing:
+                        time.sleep(1.0)             # let the link start (it reads the linked devices)
+                        break
         if existing:
+            if cmd.startswith("send "):
+                # we were started by Explorer and may take the foreground: pass that right on,
+                # so the file window of the device comes up in front and not behind Explorer
+                try:
+                    pid = wintypes.DWORD(0)
+                    user32.GetWindowThreadProcessId(existing, ctypes.byref(pid))
+                    user32.AllowSetForegroundWindow(pid.value)
+                except Exception:
+                    pass
             send_copydata(existing, cmd, COPYDATA_LAN)
         return
 

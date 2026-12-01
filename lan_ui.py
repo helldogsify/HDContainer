@@ -88,6 +88,7 @@ LSTR = {
     "delete_t": {"en": "Delete", "ru": "Удаление", "es": "Eliminar", "pt": "Excluir", "de": "Löschen", "fr": "Supprimer", "zh": "删除"},
     "delete_q": {"en": "Delete %(n)d item(s) on %(dev)s? They go to its Recycle Bin.", "ru": "Удалить на %(dev)s объектов: %(n)d? Они попадут в корзину того компьютера.", "es": "¿Eliminar %(n)d elemento(s) en %(dev)s? Irán a su Papelera.", "pt": "Excluir %(n)d item(ns) em %(dev)s? Eles vão para a Lixeira de lá.", "de": "%(n)d Element(e) auf %(dev)s löschen? Sie kommen in dessen Papierkorb.", "fr": "Supprimer %(n)d élément(s) sur %(dev)s ? Ils iront dans sa Corbeille.", "zh": "删除 %(dev)s 上的 %(n)d 项？它们会进入该电脑的回收站。"},
     "xf_down": {"en": "Downloading", "ru": "Скачивание", "es": "Descargando", "pt": "Baixando", "de": "Herunterladen", "fr": "Téléchargement", "zh": "正在下载"},
+    "send_menu": {"en": "Send to device", "ru": "Отправить на", "es": "Enviar al equipo", "pt": "Enviar para o dispositivo", "de": "An Gerät senden", "fr": "Envoyer vers l'appareil", "zh": "发送到设备"},
     "xf_up": {"en": "Uploading", "ru": "Отправка", "es": "Subiendo", "pt": "Enviando", "de": "Hochladen", "fr": "Envoi", "zh": "正在上传"},
     "xf_open": {"en": "Opening", "ru": "Открываю", "es": "Abriendo", "pt": "Abrindo", "de": "Öffne", "fr": "Ouverture", "zh": "正在打开"},
     "xf_downloaded": {"en": "Downloaded · Show", "ru": "Скачано · Показать", "es": "Descargado · Mostrar", "pt": "Baixado · Mostrar", "de": "Heruntergeladen · Zeigen", "fr": "Téléchargé · Afficher", "zh": "已下载 · 显示"},
@@ -154,6 +155,77 @@ def fmt_date(t):
 
 def _C(name, default):
     return getattr(sys.modules.get("__main__"), name, default)
+
+
+# ---------------------------------------------------------------- Explorer "Send to device" menu
+# Static HKCU verb on files and folders (AllFilesystemObjects), one sub-item per linked device:
+# "<exe>" --lan send <device id> "%1". Explorer starts one process per selected item; each hands
+# its path to the running instance (WM_COPYDATA), which gathers them into one transfer.
+# Like the converter menu, on Windows 11 it lives under "Show more options".
+SEND_KEY = r"Software\Classes\AllFilesystemObjects\shell\HDContainer.Send"
+
+
+def _launch_prefix():
+    if getattr(sys, "frozen", False):
+        return '"%s"' % os.path.abspath(sys.executable)
+    py = sys.executable
+    w = os.path.join(os.path.dirname(py), "pythonw.exe")       # running from source: no console window
+    return '"%s" "%s"' % (w if os.path.exists(w) else py, os.path.abspath(sys.argv[0]))
+
+
+def _reg_delete_tree(path):
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_ALL_ACCESS) as k:
+            while True:
+                try:
+                    sub = winreg.EnumKey(k, 0)
+                except OSError:
+                    break
+                _reg_delete_tree(path + "\\" + sub)
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
+    except FileNotFoundError:
+        pass
+
+
+def remove_send_menu():
+    _reg_delete_tree(SEND_KEY)
+
+
+def sync_send_menu(devices):
+    """devices = [(id, name)] of linked devices; [] removes the menu. Writes only on a change."""
+    import winreg
+    if not devices:
+        remove_send_menu()
+        return False
+    pre = _launch_prefix()
+    devices = sorted(devices, key=lambda d: d[1].lower())
+    sig = "\n".join([pre, L("send_menu")] + ["%s\t%s" % d for d in devices])
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, SEND_KEY) as k:
+            if winreg.QueryValueEx(k, "HDCSig")[0] == sig:
+                return False
+    except OSError:
+        pass
+    remove_send_menu()
+    hk = winreg.HKEY_CURRENT_USER
+    icon = sys.executable if getattr(sys, "frozen", False) else ""
+    with winreg.CreateKey(hk, SEND_KEY) as k:
+        winreg.SetValueEx(k, "MUIVerb", 0, winreg.REG_SZ, L("send_menu"))
+        winreg.SetValueEx(k, "SubCommands", 0, winreg.REG_SZ, "")
+        if icon:
+            winreg.SetValueEx(k, "Icon", 0, winreg.REG_SZ, '"%s",0' % icon)
+    for i, (pid, name) in enumerate(devices):
+        sub = SEND_KEY + r"\shell\%02d_%s" % (i, pid[:8])
+        with winreg.CreateKey(hk, sub) as k:
+            winreg.SetValueEx(k, "MUIVerb", 0, winreg.REG_SZ, name.replace("&", "&&"))
+            # without it the item vanishes when more than 15 files are selected
+            winreg.SetValueEx(k, "MultiSelectModel", 0, winreg.REG_SZ, "Player")
+        with winreg.CreateKey(hk, sub + r"\command") as k:
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, '%s --lan send %s "%%1"' % (pre, pid))
+    with winreg.CreateKey(hk, SEND_KEY) as k:       # the signature last: a half-written menu is redone
+        winreg.SetValueEx(k, "HDCSig", 0, winreg.REG_SZ, sig)
+    return True
 
 
 def colors():
@@ -333,6 +405,8 @@ class LanController:
         self._ui_q = vs.WakeQueue()
         self._tray_sig = None
         self._ticking = self._draining = False
+        self._menu_key = None              # (linked devices, language) the Explorer menu was synced for
+        self._sends = {}                   # device id -> paths gathered from "Send to device"
         app.on_wake(self._drain)           # queued work and node events wake it
         if self.saved("enabled"):
             self._start()
@@ -372,6 +446,11 @@ class LanController:
             self._check_firewall(ask=True)
         else:
             self._stop()
+            self._menu_key = None
+            try:
+                remove_send_menu()
+            except Exception as ex:
+                self.log("lan: send menu removal failed: %r" % ex)
         self._refresh_page()
 
     def _start(self):
@@ -463,6 +542,7 @@ class LanController:
                         except Exception:
                             pass
                 sig = self._snap_sig()
+                self._sync_menu()
                 if sig != self._sig:
                     self._sig = sig
                     self._refresh_page()
@@ -475,6 +555,20 @@ class LanController:
             self.log("lan tick failed:\n" + traceback.format_exc())
         finally:
             self._draining = False
+
+    def _sync_menu(self):
+        if self.node is None or not self.node.running or not self.saved("enabled"):
+            return
+        devs = tuple((d["id"], d["name"]) for d in self.snapshot() if d["paired"] and not d["revoked"])
+        key = (devs, LANG_GET())
+        if key == self._menu_key:
+            return
+        self._menu_key = key
+        try:
+            if sync_send_menu(list(devs)):
+                self.log("lan: send menu set for %d device(s)" % len(devs))
+        except Exception as ex:
+            self.log("lan: send menu failed: %r" % ex)
 
     def snapshot(self):
         if self.node is None or not self.node.running:
@@ -720,6 +814,41 @@ class LanController:
         if self._browsers.get(pid) is b:
             del self._browsers[pid]
 
+    # ---- Explorer "Send to device": one process per selected item, gathered here for a moment
+    def send_path(self, pid, path):
+        if not path or not os.path.exists(path):
+            self.log("lan: send: no such path %r" % path)
+            return
+        if self.node is None or self.peer(pid) is None:
+            self.log("lan: send: device %s is not linked" % pid[:8])
+            return
+        first = not self._sends
+        self._sends.setdefault(pid, []).append(os.path.normpath(path))
+        self._send_t = time.time()
+        if first:
+            self.root.after(400, self._flush_sends)
+
+    def _flush_sends(self):
+        if time.time() - self._send_t < 0.6:           # Explorer is still starting the rest
+            self.root.after(200, self._flush_sends)
+            return
+        sends, self._sends = self._sends, {}
+        for pid, paths in sends.items():
+            seen, uniq = set(), []
+            for p in paths:
+                if os.path.normcase(p) not in seen:
+                    seen.add(os.path.normcase(p))
+                    uniq.append(p)
+            self.log("lan: sending %d item(s) to %s" % (len(uniq), pid[:8]))
+            b = self.open_browser(pid)
+            b.send(uniq)
+            try:
+                b.win.deiconify()
+                b.win.lift()
+                b.win.focus_force()
+            except Exception:
+                pass
+
     # ---- command line: HDContainer.exe --lan pair NAME | accept CODE | open NAME
     def command(self, text):
         parts = text.split(None, 1)
@@ -735,6 +864,10 @@ class LanController:
             self.app._set_setting("lan", s, user=True)
             self.log("lan: device name set to %s" % arg[:64])
             self._refresh_page()
+            return
+        if verb == "send":
+            pid, _s, path = arg.partition(" ")
+            self.send_path(pid, path.strip().strip('"'))
             return
         if verb == "enable":
             if not self.saved("enabled"):
@@ -1472,6 +1605,10 @@ class Browser:
         if d:
             self._enqueue({"kind": "up", "paths": [os.path.normpath(d)], "dest": self.path})
 
+    def send(self, paths):
+        """Explorer "Send to device": into the device's Downloads folder, shown when it is known."""
+        self._enqueue({"kind": "up", "paths": paths, "dest": None})
+
     def _enqueue(self, job):
         job["cancel"] = threading.Event()
         self._pending += 1
@@ -1579,6 +1716,12 @@ class Browser:
 
     def _job_up(self, job):
         ch = self._xfer_channel()
+        if job["dest"] is None:
+            places = {p["key"]: p["path"] for p in ch.call({"op": "info"}).get("places", [])}
+            job["dest"] = next((places[k] for k in ("downloads", "desktop", "home") if places.get(k)), None)
+            if not job["dest"]:
+                raise lan.LinkError("missing", "no Downloads folder on the device")
+            self._ui(lambda d=job["dest"]: self.path in (None, "") and self.go(d))
         dest = job["dest"]
 
         def remote_exists(n):
