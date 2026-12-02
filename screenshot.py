@@ -418,6 +418,7 @@ class ScreenshotController:
         self._ui_q = vs.WakeQueue()     # callables for the tk thread, posted by the worker
         threading.Thread(target=self._io_worker, daemon=True, name="hdc-shot-io").start()
         self.hook = vs.KeyHook(log)       # program exclusions: vs.HOTKEY_EXCLUDE, shared by all hotkeys
+        self.hook.hk_id = "screenshot"     # per-program rules: vs.HOTKEY_EXCLUDE
         self.hook.start()
         self.register_hotkey()
         app.on_wake(self._loop)         # hook events and worker results wake it (no polling)

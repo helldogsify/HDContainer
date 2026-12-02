@@ -202,10 +202,12 @@ def V(key, *args):
     txt = s.get(LANG_GET()) or s.get("en") or key
     return (txt % args) if args else txt
 
+ARM_MS_MAX = 5000           # longest allowed hold before a single-modifier dictation key starts recording
 
 DEFAULTS = {
     "enabled": True,
     "hk_mods": 0, "hk_vk": vs.VK_LMENU, "mode": "hold",
+    "arm_ms": 1000,         # that hold time in ms (Settings -> Hotkeys)
     "mic": "",
     "stt": "local", "w_model": "small", "lang": "auto", "stt_prompt": "",
     "stt_preset": "groq", "stt_url": "https://api.groq.com/openai/v1", "stt_key": "",
@@ -821,6 +823,7 @@ class VoiceController:
         self._arm_t = 0.0
         self._capture_dlg = None
         self.hook = vs.KeyHook(log)
+        self.hook.hk_id = "voice"     # per-program rules: vs.HOTKEY_EXCLUDE
         self.hook.start()
         self.register_hotkey()
         self.history_file = os.path.join(local_dir, "voice_history.json")
@@ -895,7 +898,15 @@ class VoiceController:
         self.log("voice settings saved")
 
     # ---- горячая клавиша (низкоуровневый хук, см. voice_sys.KeyHook) ----
-    ARM_DELAY = 1.0         # a single modifier held this long starts the recording (user 2026-11-28: «с задержкой 1-2 секунды», was 0.2)
+    # A single modifier held this long starts the recording: Settings -> Hotkeys, in ms
+    # (user 2026-12-02: «задержку можно было в настройках выставлять с точностью до миллисекунд»).
+    @property
+    def ARM_DELAY(self):
+        try:
+            ms = int(self.get_live("arm_ms"))
+        except (TypeError, ValueError):
+            ms = DEFAULTS["arm_ms"]
+        return max(0, min(ms, ARM_MS_MAX)) / 1000.0
 
     def register_hotkey(self):
         self.hook.configure(self.get_live("hk_mods"), self.get_live("hk_vk"), self.get_live("enabled"))
@@ -936,6 +947,8 @@ class VoiceController:
                 return
             self.state = "idle"
             self._start()
+            self.log("voice: started %d ms after the press (set %d ms)" % (
+                (time.time() - t) * 1000, self.ARM_DELAY * 1000))
         except Exception:
             self.log("voice arm check:\n" + traceback.format_exc())
 

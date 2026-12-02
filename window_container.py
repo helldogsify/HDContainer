@@ -168,7 +168,7 @@ except Exception:
     lan_ui = None
     _LAN_IMPORT_ERR = traceback.format_exc()
 
-VERSION = "1.19.2"
+VERSION = "1.20.0"
 GITHUB_REPO = "helldogsify/HDContainer"
 GITHUB_URL = "https://github.com/" + GITHUB_REPO
 DONATE_ADDR = "TWG8Y5EyaqQf8GsJKJVhcaAMFZxxHoPWzC"
@@ -544,6 +544,9 @@ STRINGS = {
     "hk_exclude_note": {"en": "While one of them is in front, all HDContainer hotkeys (dictation, recorder, screen recording, screenshots) go to it as usual — for games that use the same keys.", "ru": "Пока такая программа на переднем плане, все горячие клавиши HDContainer (диктовка, диктофон, запись видео, скриншоты) достаются ей, как обычно, — для игр, где эти клавиши заняты.", "es": "Mientras una de ellas está delante, todos los atajos de HDContainer (dictado, grabadora, grabación de pantalla, capturas) le llegan a ella como siempre: para juegos que usan las mismas teclas.", "pt": "Enquanto uma delas estiver em primeiro plano, todos os atalhos do HDContainer (ditado, gravador, gravação de tela, capturas) vão para ela como sempre — para jogos que usam as mesmas teclas.", "de": "Solange eines davon im Vordergrund ist, gehen alle HDContainer-Kürzel (Diktat, Rekorder, Bildschirmaufnahme, Bildschirmfotos) wie gewohnt an das Programm — für Spiele, die dieselben Tasten nutzen.", "fr": "Tant que l'un d'eux est au premier plan, tous les raccourcis de HDContainer (dictée, dictaphone, enregistrement d'écran, captures) lui reviennent comme d'habitude — pour les jeux qui utilisent les mêmes touches.", "zh": "当其中某个程序在前台时，HDContainer 的所有快捷键（听写、录音机、录屏、截图）照常交给它——适用于占用同样按键的游戏。"},
     "hk_exclude_add": {"en": "Add a program…", "ru": "Добавить программу…", "es": "Añadir programa…", "pt": "Adicionar programa…", "de": "Programm hinzufügen…", "fr": "Ajouter un programme…", "zh": "添加程序…"},
     "hk_exclude_file": {"en": "Choose an .exe file…", "ru": "Выбрать файл .exe…", "es": "Elegir un archivo .exe…", "pt": "Escolher um arquivo .exe…", "de": ".exe-Datei wählen…", "fr": "Choisir un fichier .exe…", "zh": "选择 .exe 文件…"},
+    "hk_arm": {"en": "Recording starts after holding", "ru": "Запись начинается после удержания", "es": "La grabación empieza tras mantener", "pt": "A gravação começa após segurar", "de": "Aufnahme beginnt nach Halten von", "fr": "L'enregistrement démarre après", "zh": "按住多久后开始录音"},
+    "hk_ms": {"en": "ms", "ru": "мс", "es": "ms", "pt": "ms", "de": "ms", "fr": "ms", "zh": "毫秒"},
+    "hk_keep_note": {"en": "In these programs the hotkeys go to the program. Click a hotkey under a program to keep it working there (blue = works).", "ru": "В этих программах горячие клавиши достаются самой программе. Нажмите на клавишу под программой, чтобы она там продолжала работать (синяя — работает).", "es": "En estos programas los atajos van al programa. Pulsa un atajo bajo un programa para que siga funcionando allí (azul = funciona).", "pt": "Nestes programas os atalhos vão para o programa. Clique num atalho sob um programa para mantê-lo ativo ali (azul = funciona).", "de": "In diesen Programmen gehen die Kürzel an das Programm. Klicke ein Kürzel unter einem Programm an, damit es dort weiter funktioniert (blau = aktiv).", "fr": "Dans ces programmes, les raccourcis vont au programme. Clique sur un raccourci sous un programme pour qu'il y reste actif (bleu = actif).", "zh": "在这些程序中快捷键交给程序本身。点击程序下方的快捷键，可让它在那里继续生效（蓝色 = 生效）。"},
     "pp_title": {"en": "Choose a program", "ru": "Выбор программы", "es": "Elegir un programa", "pt": "Escolher um programa", "de": "Programm wählen", "fr": "Choisir un programme", "zh": "选择程序"},
     "pp_search": {"en": "Search: name or .exe", "ru": "Поиск: название или .exe", "es": "Buscar: nombre o .exe", "pt": "Buscar: nome ou .exe", "de": "Suche: Name oder .exe", "fr": "Recherche : nom ou .exe", "zh": "搜索：名称或 .exe"},
     "pp_loading": {"en": "Looking for installed programs…", "ru": "Ищу установленные программы…", "es": "Buscando programas instalados…", "pt": "Procurando programas instalados…", "de": "Suche installierte Programme…", "fr": "Recherche des programmes installés…", "zh": "正在查找已安装的程序…"},
@@ -4939,7 +4942,16 @@ class TrayApp:
 
     def _apply_hotkey_exclude(self):
         if voice_sys is not None:
-            voice_sys.HOTKEY_EXCLUDE = frozenset(x.lower() for x in self.settings.get("hotkey_exclude", []) if x)
+            keep = self.settings.get("hotkey_keep") or {}
+            voice_sys.HOTKEY_EXCLUDE = {x.lower(): frozenset(keep.get(x.lower()) or ())
+                                        for x in self.settings.get("hotkey_exclude", []) if x}
+
+    def _hotkey_ids(self):
+        """(id, name) of every hotkey the per-program rules can let through (ids = KeyHook.hk_id)."""
+        ids = [(mod.hook.hk_id, name) for name, mod in self._hotkey_rows() if getattr(mod, "hook", None)]
+        if getattr(self, "radio", None) is not None:
+            ids.append(("radio", radio.R("hk_row")))
+        return [(i, n) for i, n in ids if i]
 
     def _hotkey_rows(self):
         """(name, module) of every feature that has a hotkey, in Settings order."""
@@ -5004,7 +5016,9 @@ class TrayApp:
             self._gen_draft = {"autostart": autostart_enabled(),
                                "autoupdate": self.settings.get("autoupdate", True),
                                "convert_menu": self.settings.get("convert_menu", True),
-                               "hotkey_exclude": list(self.settings.get("hotkey_exclude", []))}
+                               "hotkey_exclude": list(self.settings.get("hotkey_exclude", [])),
+                               "hotkey_keep": {k: list(v) for k, v in
+                                               (self.settings.get("hotkey_keep") or {}).items()}}
         if self.voice is not None and self.voice.draft is None:
             self.voice.begin_edit()
         if self.torrents is not None and self.torrents.draft is None:
@@ -5135,7 +5149,29 @@ class TrayApp:
                 self._settings_show("hotkeys")
             dot.bind("<Button-1>", pick)
             lb.bind("<Button-1>", pick)
+        if cur == "hold" and voice_sys is not None and keys[0] == 0 and keys[1] in voice_sys.SIDED_MODIFIERS:
+            self._hotkey_arm_delay(parent, pad)
         tk.Frame(parent, bg=COL_SURFACE, height=6).pack()
+
+    def _hotkey_arm_delay(self, parent, pad):
+        """Hold time of a single-modifier dictation key before recording starts, in ms."""
+        row = tk.Frame(parent, bg=COL_SURFACE)
+        row.pack(fill="x", padx=(pad + 34, pad), pady=(6, 1))
+        tk.Label(row, text=T("hk_arm"), bg=COL_SURFACE, fg=COL_TEXT_DIM, font=FONT_SM).pack(side="left")
+        var = tk.StringVar(value=str(self.voice.get("arm_ms")))
+        ent = tk.Entry(row, textvariable=var, width=6, font=FONT_SM, bg=COL_BG, fg=COL_TEXT, justify="right",
+                       insertbackground=COL_TEXT, relief="flat", highlightthickness=1,
+                       highlightbackground=COL_BORDER, highlightcolor=COL_ACCENT)
+        ent.pack(side="left", padx=(8, 4), ipady=2)
+        tk.Label(row, text=T("hk_ms"), bg=COL_SURFACE, fg=COL_TEXT_DIM, font=FONT_SM).pack(side="left")
+
+        def changed(*_a):
+            txt = var.get().strip()
+            ok = txt.isdigit() and 0 <= int(txt) <= voice.ARM_MS_MAX
+            ent.configure(highlightbackground=COL_BORDER if ok else COL_DANGER)
+            if ok:
+                self.voice.set("arm_ms", int(txt))
+        var.trace_add("write", changed)
 
     def _build_hotkeys(self, parent, win, pad):
         d = self._gen_draft
@@ -5184,16 +5220,38 @@ class TrayApp:
         tk.Label(parent, text=T("hk_exclude"), bg=COL_SURFACE, fg=COL_TEXT, font=("Segoe UI Semibold", 11)).pack(
             anchor="w", padx=pad, pady=(24, 6))
 
+        tk.Label(parent, text=T("hk_keep_note"), bg=COL_SURFACE, fg=COL_TEXT_DIM, font=FONT_SM, justify="left",
+                 wraplength=560, anchor="w").pack(anchor="w", fill="x", padx=pad, pady=(0, 8))
+
         def set_list(names):
             d["hotkey_exclude"] = sorted({n.lower() for n in names if n})
             self._settings_show("hotkeys")
+        keep = d.setdefault("hotkey_keep", {})
+        ids = self._hotkey_ids()
         for exe in d["hotkey_exclude"]:
             row = tk.Frame(parent, bg=COL_SURFACE)
-            row.pack(fill="x", padx=pad, pady=1)
+            row.pack(fill="x", padx=pad, pady=(6, 1))
             tk.Label(row, text=exe, bg=COL_SURFACE2, fg=COL_TEXT, font=FONT, padx=10, pady=3).pack(side="left")
             x = tk.Label(row, text="✕", bg=COL_SURFACE, fg=COL_TEXT_DIM, font=FONT, padx=8, cursor="hand2")
             x.pack(side="left")
             x.bind("<Button-1>", lambda _e, n=exe: set_list([v for v in d["hotkey_exclude"] if v != n]))
+            # one chip per hotkey: lit = it still works in this program, grey = the program gets the key
+            chips = tk.Frame(parent, bg=COL_SURFACE)
+            chips.pack(fill="x", padx=(pad + 10, pad), pady=(2, 2))
+            for hid, name in ids:
+                c = tk.Label(chips, font=FONT_SM, padx=8, pady=2, cursor="hand2")
+                c.pack(side="left", padx=(0, 6))
+
+                def paint(c=c, exe=exe, hid=hid, name=name):
+                    on = hid in keep.get(exe, ())
+                    c.configure(text=("✓ " if on else "✕ ") + name, bg=COL_ACCENT if on else COL_SURFACE2,
+                                fg="#ffffff" if on else COL_TEXT_DIM)
+
+                def flip(_e, exe=exe, hid=hid, paint=paint):
+                    keep[exe] = sorted(set(keep.get(exe, ())) ^ {hid})
+                    paint()
+                paint()
+                c.bind("<Button-1>", flip)
 
         def menu():
             exe = self._pick_program(d["hotkey_exclude"])
@@ -5312,7 +5370,10 @@ class TrayApp:
                 self._set_setting("convert_menu", d["convert_menu"])
                 self._apply_convert_menu()
             if "hotkey_exclude" in d:
-                self._set_setting("hotkey_exclude", sorted({x.lower() for x in d["hotkey_exclude"] if x}))
+                ex = sorted({x.lower() for x in d["hotkey_exclude"] if x})
+                keep = {k: sorted(set(v)) for k, v in (d.get("hotkey_keep") or {}).items() if k in ex and v}
+                self._set_setting("hotkey_keep", keep)
+                self._set_setting("hotkey_exclude", ex)
                 self._apply_hotkey_exclude()
         except Exception:
             log("settings save failed:\n" + traceback.format_exc())

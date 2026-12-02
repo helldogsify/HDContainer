@@ -475,6 +475,7 @@ class RecorderController:
         self.panel = None               # start panel (tk Toplevel) while it is open
         threading.Thread(target=self._worker, daemon=True, name="hdc-rec-save").start()
         self.hook = vs.KeyHook(log)
+        self.hook.hk_id = "recorder"     # per-program rules: vs.HOTKEY_EXCLUDE
         self.hook.start()
         self.register_hotkey()
         app.on_wake(self._loop)         # hook events and worker results wake it (no polling)

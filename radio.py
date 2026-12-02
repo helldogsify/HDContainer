@@ -804,7 +804,7 @@ class NumpadKeys:
         u = ctypes.windll.user32
         if not u.GetAsyncKeyState(0x11) & 0x8000:            # Ctrl
             return False
-        if any(u.GetAsyncKeyState(m) & 0x8000 for m in _OTHER_MODS) or vs.hotkeys_excluded_now():
+        if any(u.GetAsyncKeyState(m) & 0x8000 for m in _OTHER_MODS) or vs.hotkeys_excluded_now("radio"):
             return False
         if vk not in self._swallowed:   # auto-repeat of a held key: one action only
             self._swallowed.add(vk)

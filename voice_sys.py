@@ -298,19 +298,25 @@ def hosts_process(fg, pid):
 #  нативного колбэка внутри mainloop роняет интерпретатор) — только кладёт
 #  события в очередь, которую tk разбирает по таймеру.
 # ---------------------------------------------------------------------------
-# Programs (exe names, lower case) that get every HDContainer hotkey back while they are in
-# front: games and apps that use the same keys. Set by the app from settings["hotkey_exclude"];
-# read on the hook thread, so it is replaced as a whole, never mutated.
-HOTKEY_EXCLUDE = frozenset()
+# Programs (exe names, lower case) that get HDContainer hotkeys back while they are in front:
+# games and apps that use the same keys. {exe: frozenset of hotkey ids that still work there}
+# (ids: KeyHook.hk_id = voice / recorder / screenrec / screenshot, and "radio"); set by the app
+# from settings["hotkey_exclude"] + settings["hotkey_keep"] (user 2026-12-02: the radio keys
+# must work even in an excluded game). Read on the hook thread: replaced whole, never mutated.
+HOTKEY_EXCLUDE = {}
 
 
 def foreground_exe():
     return process_exe(window_pid(user32.GetForegroundWindow()))
 
 
-def hotkeys_excluded_now():
+def hotkeys_excluded_now(hk_id=None):
+    """True when the program in front takes hotkey `hk_id` (None = any hotkey) for itself."""
     ex = HOTKEY_EXCLUDE
-    return bool(ex) and (foreground_exe() or "").lower() in ex
+    if not ex:
+        return False
+    keep = ex.get((foreground_exe() or "").lower())
+    return keep is not None and (hk_id is None or hk_id not in keep)
 
 
 def running_programs():
@@ -490,6 +496,7 @@ class KeyHook:
         self.arm_delay = 0.2             # дольше этого удержание — это запись, а не обычный Alt
         self._press_t = 0.0
         self.capture = False
+        self.hk_id = None                # name in the per-program rules (HOTKEY_EXCLUDE)
         self.block = None                # callable: True → the hotkey is not ours now, let it through
         self._down = set()
         self._active = False
@@ -596,7 +603,7 @@ class KeyHook:
 
     def _blocked(self):
         try:
-            if hotkeys_excluded_now():
+            if hotkeys_excluded_now(self.hk_id):
                 return True
         except Exception:
             pass
