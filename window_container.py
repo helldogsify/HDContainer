@@ -444,10 +444,6 @@ LANG_NAMES = {"en": "English", "ru": "Русский", "es": "Español",
               "pt": "Português", "de": "Deutsch", "fr": "Français", "zh": "中文"}
 
 STRINGS = {
-    "tray_tip": {"en": "HDContainer — %d active / %d total", "ru": "HDContainer — активно %d / всего %d",
-                 "es": "HDContainer — %d activos / %d en total", "pt": "HDContainer — %d ativos / %d no total",
-                 "de": "HDContainer — %d aktiv / %d gesamt", "fr": "HDContainer — %d actifs / %d au total",
-                 "zh": "HDContainer — %d 个活动 / 共 %d 个"},
     "container_n": {"en": "Container %d", "ru": "Контейнер %d", "es": "Contenedor %d", "pt": "Contêiner %d",
                     "de": "Container %d", "fr": "Conteneur %d", "zh": "容器 %d"},
     "activate": {"en": "Activate", "ru": "Активировать", "es": "Activar", "pt": "Ativar", "de": "Aktivieren", "fr": "Activer", "zh": "激活"},
@@ -2429,8 +2425,7 @@ class TrayApp:
         return nid
 
     def _tip(self):
-        act = sum(1 for c in self.containers if c.active)
-        return T("tray_tip", act, len(self.containers))
+        return APP_NAME
 
     def _add_tray(self):
         shell32.Shell_NotifyIconW(NIM_ADD, ctypes.byref(
@@ -2587,16 +2582,20 @@ class TrayApp:
                 self._popup_dev_open = not opened
                 self.root.after(1, self._repopup)
             tools.append(((ICON_DEVICES, "devices"), lan_ui.L("tab"), False, devices, dev_open))
+        if self.radio is not None:
+            # the fifth tile (user 2026-12-04: «иконку радио пятой засунуть в ряд других иконок»):
+            # click = on / off, right click = the radio window; while it plays the controls unfold below
+            r_on = self.radio.state() is not None
+            tools.append(((radio.ICON_MUSIC, "radio"), radio.R("tab"), False, self.radio.tray_toggle, r_on,
+                          lambda: act(self.radio.open_window)))
         if tools:
             self._popup_tools_row(frame, W, tools)
             if dev_open:
                 self.lan.build_popup(frame, W, close)
-            sep()
-        # 2b. radio: one row, the station list unfolds under it
-        if self.radio is not None:
-            self.radio.build_popup(frame, W, {"sf": COL_SURFACE, "hv": COL_HOVER, "ac": COL_ACCENT,
-                                              "tx": COL_TEXT, "dim": COL_TEXT_DIM, "err": COL_DANGER},
-                                   FONT, FONT_SM, ICON_FONT)
+            if self.radio is not None:
+                self.radio.build_popup(frame, W, {"sf": COL_SURFACE, "hv": COL_HOVER, "ac": COL_ACCENT,
+                                                  "tx": COL_TEXT, "dim": COL_TEXT_DIM, "err": COL_DANGER},
+                                       FONT, FONT_SM, ICON_FONT, close=act)
             sep()
         # 3. create
         self._popup_action_row(frame, ICON_ADD, T("create_container"), W,
@@ -2730,6 +2729,7 @@ class TrayApp:
         for i, tool in enumerate(tools):
             (glyph, drawn), label, on, cmd = tool[:4]
             sel = len(tool) > 4 and tool[4]
+            rcmd = tool[5] if len(tool) > 5 else None
             color = COL_DANGER if on else (COL_ACCENT if sel else COL_TEXT_DIM)
             row.columnconfigure(i, weight=1, uniform="tools")
             tile = tk.Frame(row, bg=COL_SURFACE, cursor="hand2")
@@ -2756,6 +2756,8 @@ class TrayApp:
                 w.bind("<Enter>", lambda _e, p=paint: p(COL_HOVER), add="+")
                 w.bind("<Leave>", lambda _e, p=paint: p(COL_SURFACE), add="+")
                 w.bind("<Button-1>", lambda _e, c=cmd: c(), add="+")
+                if rcmd is not None:
+                    w.bind("<Button-3>", lambda _e, c=rcmd: c(), add="+")
 
     def _popup_footer(self, parent, width, on_settings, on_quit):
         row = tk.Frame(parent, bg=COL_SURFACE, height=34, width=width)

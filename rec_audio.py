@@ -709,8 +709,9 @@ SET_GUID = (ctypes.POINTER(GUID), ctypes.POINTER(GUID))
 def _mf():
     global mfplat, mfrw
     if mfplat is None:
-        mfplat = ctypes.WinDLL("mfplat")
+        # mfplat last: another thread that sees it set must also see mfrw (radio + recorder threads)
         mfrw = ctypes.WinDLL("mfreadwrite")
+        mfplat = ctypes.WinDLL("mfplat")
     return mfplat, mfrw
 
 

@@ -36,6 +36,8 @@ except Exception:                                   # no DPAPI helper: keys stay
     protect = unprotect = None
 
 PROTO = "hdc-lan1"
+MUSIC_HOST = None       # callable -> music_host.Host (set by the radio): «My PC» music for linked devices
+RADIO_SYNC = None       # callable(req) -> reply dict (set by the radio): one station list for all devices
 DISC_PORT = int(os.environ.get("HDC_LAN_DISC_PORT") or 47820)
 SRV_PORT = int(os.environ.get("HDC_LAN_PORT") or 47821)
 BEACON_S = 3.0          # broadcast period
@@ -888,6 +890,10 @@ class Node:
             if paths:
                 recycle(paths)
             ch.send_json({"ok": 1})
+        elif op.startswith("radio_") and RADIO_SYNC is not None:
+            ch.send_json(RADIO_SYNC(req))
+        elif op.startswith("music_") and MUSIC_HOST is not None:
+            MUSIC_HOST().serve(ch, req, _Broken)
         elif op == "unpair":
             ch.send_json({"ok": 1})
             self.store.remove(ch.peer_id)
