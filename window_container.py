@@ -168,7 +168,7 @@ except Exception:
     lan_ui = None
     _LAN_IMPORT_ERR = traceback.format_exc()
 
-VERSION = "1.20.0"
+VERSION = "1.20.1"
 GITHUB_REPO = "helldogsify/HDContainer"
 GITHUB_URL = "https://github.com/" + GITHUB_REPO
 DONATE_ADDR = "TWG8Y5EyaqQf8GsJKJVhcaAMFZxxHoPWzC"
@@ -2015,6 +2015,7 @@ class TrayApp:
         self.root.update_idletasks()
         self.msg_hwnd = user32.GetAncestor(self.root.winfo_id(), GA_ROOT)
         self._init_wake()
+        self._init_safe_image_del()
 
         # держим ссылки на колбэки, иначе GC их убьёт -> краш
         self._tray_wndproc = WNDPROC(self._on_message)
@@ -2255,6 +2256,61 @@ class TrayApp:
         w.protocol("WM_DELETE_WINDOW", self._on_wake)
         if voice_sys is not None:
             voice_sys.WAKE[0] = self.kick
+
+    def _init_safe_image_del(self):
+        """Tk images freed by the garbage collector on a worker thread are deleted on
+        the tk thread. A collection can run in any thread; there the image __del__ sent
+        "image delete" to Tcl, which waits for the tk thread. Hang of 2026-12-04 on
+        hdk-note: the tk thread was in Thread.start() waiting for a new thread, and that
+        thread ran a collection in its bootstrap -> PIL ImageTk.PhotoImage.__del__ ->
+        both waited forever (UI frozen, dictation dead). Off the tk thread the __del__
+        now only appends to a deque and posts the wake message (no locks, no Tcl)."""
+        from collections import deque
+        tk_tid = threading.get_ident()
+        pending = deque()
+
+        def drain():
+            while pending:
+                interp, name = pending.popleft()
+                try:
+                    interp.call("image", "delete", name)
+                except Exception:
+                    pass
+
+        def defer(interp, name):
+            pending.append((interp, name))
+            try:
+                self.kick()
+            except Exception:
+                pass
+
+        tk_del = tk.Image.__del__
+
+        def image_del(img):
+            if threading.get_ident() == tk_tid:
+                return tk_del(img)
+            name = getattr(img, "name", None)
+            if name:
+                img.name = None
+                defer(img.tk, name)
+        tk.Image.__del__ = image_del
+
+        if HAVE_PIL:
+            pil_del = ImageTk.PhotoImage.__del__
+
+            def pil_image_del(img):
+                if threading.get_ident() == tk_tid:
+                    return pil_del(img)
+                try:
+                    photo = img._PhotoImage__photo
+                    name = photo.name
+                except AttributeError:
+                    return
+                if name:
+                    photo.name = None
+                    defer(photo.tk, name)
+            ImageTk.PhotoImage.__del__ = pil_image_del
+        self.on_wake(drain, reentrant=True)
 
     def kick(self, force=False):
         hwnd = getattr(self, "_wake_hwnd", 0)

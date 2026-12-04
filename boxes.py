@@ -1573,7 +1573,7 @@ class Box:
 
     def scan_result(self, folder, out, t0):
         """Any thread: hand a listing to the tk thread, unless it is what the box shows."""
-        cur = self.scan_done
+        cur = getattr(self, "scan_done", None)
         if cur is not None and cur[2] > t0:                 # a newer listing is waiting already
             return
         if t0 < getattr(self, "_applied_t0", 0.0):          # older than the one shown
