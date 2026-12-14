@@ -57,16 +57,7 @@ def _devices(d, u, w):
     _line(d, u, w, [(4, 15.6), (5, 15.6)])
 
 
-def _radio(d, u, w):
-    # a portable radio (2026-12-04, the radio became the fifth tile): antenna, body, speaker, dial
-    _line(d, u, w, [(5.5, 6.2), (14.5, 1.8)])
-    _rrect(d, u, w, (1.5, 6.5, 18.5, 17.5), 2.0)
-    _dot(d, u, 7, 12, 3.0, w)
-    _line(d, u, w, [(12.5, 10), (15.5, 10)])
-    _line(d, u, w, [(12.5, 14), (15.5, 14)])
-
-
-DRAW = {"shot": _shot, "video": _video, "rec": _rec, "devices": _devices, "radio": _radio}
+DRAW = {"shot": _shot, "video": _video, "rec": _rec, "devices": _devices}
 _CACHE = {}
 
 

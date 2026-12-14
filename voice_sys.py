@@ -300,9 +300,8 @@ def hosts_process(fg, pid):
 # ---------------------------------------------------------------------------
 # Programs (exe names, lower case) that get HDContainer hotkeys back while they are in front:
 # games and apps that use the same keys. {exe: frozenset of hotkey ids that still work there}
-# (ids: KeyHook.hk_id = voice / recorder / screenrec / screenshot, and "radio"); set by the app
-# from settings["hotkey_exclude"] + settings["hotkey_keep"] (user 2026-12-02: the radio keys
-# must work even in an excluded game). Read on the hook thread: replaced whole, never mutated.
+# (ids: KeyHook.hk_id = voice / recorder / screenrec / screenshot); set by the app from
+# settings["hotkey_exclude"] + settings["hotkey_keep"]. Read on the hook thread: replaced whole, never mutated.
 HOTKEY_EXCLUDE = {}
 
 
