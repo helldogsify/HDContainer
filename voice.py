@@ -144,7 +144,7 @@ VSTR = {
     "preset": {"en": "Service", "ru": "Сервис", "es": "Servicio", "pt": "Serviço", "de": "Dienst", "fr": "Service", "zh": "服务"},
     "url": {"en": "API URL", "ru": "Адрес API", "es": "URL de la API", "pt": "URL da API", "de": "API-URL", "fr": "URL de l’API", "zh": "API 地址"},
     "key": {"en": "API key", "ru": "API-ключ", "es": "Clave API", "pt": "Chave de API", "de": "API-Schlüssel", "fr": "Clé API", "zh": "API 密钥"},
-    "vocab": {"en": "Vocabulary hint (names, terms)", "ru": "Подсказка словаря (имена, термины)", "es": "Vocabulario (nombres, términos)", "pt": "Vocabulário (nomes, termos)", "de": "Vokabular-Hinweis (Namen, Begriffe)", "fr": "Vocabulaire (noms, termes)", "zh": "词汇提示（人名、术语）"},
+    "vocab": {"en": "Glossary: term: how it gets misheard", "ru": "Словарь: термин: как его слышит распознавание", "es": "Glosario: término: cómo se oye mal", "pt": "Glossário: termo: como é mal ouvido", "de": "Glossar: Begriff: wie er verhört wird", "fr": "Glossaire : terme : comment il est mal entendu", "zh": "词汇表：术语: 常被误听为"},
     "gm_on": {"en": "Fast mode: Groq, Gemini", "ru": "Быстрый режим: Groq, Gemini", "es": "Modo rápido: Groq, Gemini", "pt": "Modo rápido: Groq, Gemini", "de": "Schnellmodus: Groq, Gemini", "fr": "Mode rapide : Groq, Gemini", "zh": "快速模式：Groq、Gemini"},
     "gq_key": {"en": "Groq API key (empty = from the Claude PC)", "ru": "Ключ Groq API (пусто — с ПК с Claude)", "es": "Clave de Groq (vacío = del PC con Claude)", "pt": "Chave do Groq (vazio = do PC com Claude)", "de": "Groq-Schlüssel (leer = vom Claude-PC)", "fr": "Clé Groq (vide = du PC Claude)", "zh": "Groq 密钥（留空 = 用 Claude 电脑的）"},
     "gm_note": {"en": "Groq recognizes the speech and processes the text in ~1-2 s, Gemini is its backup; the voice and, when editing, the selected text go to these services. If both fail, the recognition and LLM below work.", "ru": "Groq распознаёт речь и обрабатывает текст за 1–2 с, Gemini — его запасной; голос и выделенный при правке текст уходят в эти сервисы. Если оба не ответили, работают распознавание и LLM ниже.", "es": "Groq reconoce la voz y procesa el texto en ~1-2 s; Gemini es su respaldo. La voz y, al editar, el texto seleccionado van a estos servicios. Si ambos fallan, funcionan el reconocimiento y el LLM de abajo.", "pt": "O Groq reconhece a fala e processa o texto em ~1-2 s; o Gemini é o reserva. A voz e, ao editar, o texto selecionado vão para esses serviços. Se ambos falharem, funcionam o reconhecimento e o LLM abaixo.", "de": "Groq erkennt die Sprache und bearbeitet den Text in ~1-2 s, Gemini ist die Reserve. Die Stimme und beim Bearbeiten der markierte Text gehen an diese Dienste. Fallen beide aus, arbeiten Erkennung und LLM unten.", "fr": "Groq reconnaît la voix et traite le texte en ~1-2 s, Gemini sert de secours. La voix et, en édition, le texte sélectionné partent vers ces services. Si les deux échouent, la reconnaissance et le LLM ci-dessous prennent le relais.", "zh": "Groq 约 1–2 秒识别语音并处理文本，Gemini 作为备用；语音以及编辑时选中的文本会发送到这些服务。两者都失败时使用下方的识别和 LLM。"},
@@ -1254,10 +1254,10 @@ class VoiceController:
         g = self.get_live
         lang = g("lang")
         if g("stt") == "local":
-            return self.whisper.transcribe(wav, g("w_model"), lang, g("stt_prompt"),
+            return self.whisper.transcribe(wav, g("w_model"), lang, vocab_cut(ve.glossary_stt(g("stt_prompt"))),
                                            duration if g("w_fast") else 0.0)
         return ve.cloud_transcribe(wav, g("stt_url"), g("stt_key"), g("stt_model"),
-                                   lang, g("stt_prompt"))
+                                   lang, vocab_cut(ve.glossary_stt(g("stt_prompt"))))
 
     def _llm_fast(self, text, runner=None):
         """Groq first (~0.5-1 s), the configured LLM when Groq fails."""
@@ -1345,7 +1345,7 @@ class VoiceController:
             qk = self._gq_key("stt")
             if qk:
                 # Whisper's prompt limit is 224 tokens: a longer vocabulary gets a 400
-                vocab = vocab_cut(self.get_live("stt_prompt"))
+                vocab = vocab_cut(ve.glossary_stt(self.get_live("stt_prompt")))
                 try:
                     dur = getattr(s.rec, "sent_duration", 0.0)
                     # Groq takes at most 25 MB (~13 min): longer speech goes in 10-min pieces
@@ -1367,7 +1367,7 @@ class VoiceController:
             if gk:
                 try:
                     tr, gm_clean = ve.gemini_hear(wav, gk, self.get_live("gm_model"), self.get_live("lang"),
-                                                  self.get_live("stt_prompt"), log=self.log)
+                                                  ve.glossary_stt(self.get_live("stt_prompt")), log=self.log)
                     text = ve.clean_transcript(tr)
                     self.log("voice: gemini %.1fs -> %d chars" % (time.time() - t0, len(text)))
                 except ve.VoiceError as ex:
@@ -1399,6 +1399,7 @@ class VoiceController:
             self.log("voice: probe uia=%s ctrl=%s cls=%r editable=%s sel=%d"
                      % (probe.get("uia"), probe.get("ctrl"), probe.get("cls"), editable,
                         len(sel or "")))
+            text = ve.glossary_fix(text, self.get_live("stt_prompt"))
             answer, warn = False, ""
             if not sel and not ve.COMMAND_HINT.search(text) and (
                     not self.get_live("cleanup") or gm_clean):
@@ -1409,7 +1410,7 @@ class VoiceController:
                 self._post("stage", state="think", title=V("o_think"), sub=text)
                 t1 = time.time()
                 try:
-                    raw = self._llm_fast(ve.user_message(text, sel), s.runner)
+                    raw = self._llm_fast(ve.user_message(text, sel, self.get_live("stt_prompt")), s.runner)
                     result, answer = ve.split_answer(raw)
                     self.log("voice: llm %.1fs answer=%s" % (time.time() - t1, answer))
                 except ve.VoiceError as ex:
@@ -2005,10 +2006,10 @@ class VoiceController:
         row.pack(fill="x", padx=self._px(), pady=(6, 2))
         return row
 
-    def _textbox(self, label, key, default):
+    def _textbox(self, label, key, default, height=5):
         tk.Label(self._body, text=label, bg=self.c_sf, fg=self.c_dim, font=("Segoe UI", 9)).pack(
             anchor="w", padx=self.PAD, pady=(8, 2))
-        tb = tk.Text(self._body, height=5, wrap="word", font=("Segoe UI", 9), bg=self.c_bg, fg=self.c_tx,
+        tb = tk.Text(self._body, height=height, wrap="word", font=("Segoe UI", 9), bg=self.c_bg, fg=self.c_tx,
                      insertbackground=self.c_tx, relief="flat", highlightthickness=1,
                      highlightbackground=self.c_bd, highlightcolor=self.c_ac, padx=6, pady=4)
         tb.pack(fill="x", padx=self.PAD)
@@ -2085,7 +2086,6 @@ class VoiceController:
             thr = [(0, V("w_thr_auto", ve.default_threads()))] + [(n, str(n)) for n in (2, 4, 6, 8, 12, 16)
                                                                  if n <= (os.cpu_count() or 8)]
             self._dropdown(V("w_threads"), thr, "w_threads")
-            self._entry(V("vocab"), "stt_prompt")
 
         def stt_cloud():
             presets = [(p[0], p[1]) for p in ve.STT_PRESETS]
@@ -2100,7 +2100,6 @@ class VoiceController:
             self._entry(V("key"), "stt_key", secret=True)
             self._entry(V("model"), "stt_model")
             self._dropdown(V("lang"), langs, "lang")
-            self._entry(V("vocab"), "stt_prompt")
 
         self._radio([("local", V("stt_local")), ("cloud", V("stt_cloud"))], "stt",
                     {"local": (V("pan_local"), stt_local), "cloud": (V("pan_cloud"), stt_cloud)})
@@ -2193,6 +2192,7 @@ class VoiceController:
         self._h(V("sec_prompts"))
         self._textbox(V("p_dict"), "p_dict", ve.DEFAULT_DICTATION)
         self._textbox(V("p_edit"), "p_edit", ve.DEFAULT_EDIT)
+        self._textbox(V("vocab"), "stt_prompt", "", height=10)
         tk.Frame(b, bg=self.c_sf, height=16).pack()
 
     # ---- действия окна ----
