@@ -1,3 +1,3 @@
-## HDContainer 1.22.1
+## HDContainer 1.22.2
 
-- Voice input: a short phrase is no longer transcribed in a random foreign language. When the language is set to automatic and speech recognition hears a language other than yours (the interface language) or English, the phrase is recognized again in your language.
+- Voice input: the dictation language is Russian by default instead of automatic detection (it misheard short phrases as random languages). Existing "automatic" settings switch to Russian once; Settings → Voice input can change it.

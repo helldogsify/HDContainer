@@ -209,7 +209,7 @@ DEFAULTS = {
     "hk_mods": 0, "hk_vk": vs.VK_LMENU, "mode": "hold",
     "arm_ms": 1000,         # that hold time in ms (Settings -> Hotkeys)
     "mic": "",
-    "stt": "local", "w_model": "small", "lang": "auto", "stt_prompt": "",
+    "stt": "local", "w_model": "small", "lang": "ru", "stt_prompt": "",
     "stt_preset": "groq", "stt_url": "https://api.groq.com/openai/v1", "stt_key": "",
     "stt_model": "whisper-large-v3-turbo",
     "llm": "claude_code", "cc_path": "", "cc_model": "",
@@ -217,7 +217,7 @@ DEFAULTS = {
     "oa_preset": "openai", "oa_url": "https://api.openai.com/v1", "oa_key": "",
     "oa_model": "gpt-4.1-mini",
     "cleanup": True, "autopaste": True, "restore_clip": True,
-    "w_fast": True, "w_keep": False, "w_threads": 0, "m117_keep_off": False,
+    "w_fast": True, "w_keep": False, "w_threads": 0, "m117_keep_off": False, "m1222_lang_ru": False,
     "p_dict": "", "p_edit": "",
     "share_enabled": False, "share_port": 8765, "share_token": "",
     "rm_url": "", "rm_key": "",
@@ -1502,6 +1502,14 @@ class VoiceController:
                 self.log("voice: 1.17.0 -> the Whisper model is loaded only when used")
             self.set("w_keep", False, save=False)
             self.set("m117_keep_off", True, save=False)
+        # 1.22.2 (user ruling 2026-12-20: «по дефолту поставь русский язык. Никто никогда не
+        # будет диктовать ничего не на русском языке»): auto-detection misheard short phrases
+        # as random languages, so "auto" becomes Russian once; Settings can change it back.
+        if v and not v.get("m1222_lang_ru"):
+            if v.get("lang", "auto") == "auto":
+                self.set("lang", "ru", save=False)
+                self.log("voice: 1.22.2 -> dictation language Russian instead of auto")
+            self.set("m1222_lang_ru", True, save=False)
         # раздавать Claude Code может только тот ПК, где он есть
         if v.get("share_enabled") and not ve.find_claude(self.get_live("cc_path")):
             self.set("share_enabled", False, save=False)
