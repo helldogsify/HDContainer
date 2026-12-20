@@ -383,20 +383,37 @@ STT_PRESETS = [
 ]
 
 
-def cloud_transcribe(wav, url, key, model, lang, prompt="", timeout=120):
+LANG_NAMES = {"ru": "russian", "en": "english", "es": "spanish", "pt": "portuguese",
+              "de": "german", "fr": "french", "zh": "chinese"}
+
+
+def cloud_transcribe(wav, url, key, model, lang, prompt="", timeout=120, home=""):
+    """home: with lang "auto", the user's own language code (the UI language). Whisper
+    guesses the language of a short phrase badly (a 1 s Russian phrase came back as
+    «2 Soco», «Dá esse ссылку», «Niezwierzystna komando»): when the detected language is
+    neither home nor English, the request is repeated with language=home. Needs an
+    endpoint with verbose_json (Groq, OpenAI whisper-1)."""
     if not url:
         raise VoiceError("no STT url")
-    fields = {"model": model or "whisper-1", "response_format": "json"}
-    if lang and lang != "auto":
+    auto = not lang or lang == "auto"
+    check = auto and home in LANG_NAMES
+    fields = {"model": model or "whisper-1", "response_format": "verbose_json" if check else "json"}
+    if not auto:
         fields["language"] = lang
     if prompt:
         fields["prompt"] = prompt
-    body, ctype = _multipart(fields, {"file": ("speech.wav", wav, "audio/wav")})
-    h = {"Content-Type": ctype}
+    h = {}
     if key:
         h["Authorization"] = "Bearer " + key
-    j = _as_dict(_http_json(url.rstrip("/") + "/audio/transcriptions", body, h, timeout=timeout),
-                 "stt")
+
+    def call(f):
+        body, ctype = _multipart(f, {"file": ("speech.wav", wav, "audio/wav")})
+        return _as_dict(_http_json(url.rstrip("/") + "/audio/transcriptions", body,
+                                   dict(h, **{"Content-Type": ctype}), timeout=timeout), "stt")
+    j = call(fields)
+    got = str(j.get("language") or "").lower()
+    if check and got and got not in (LANG_NAMES[home], home, "english", "en"):
+        j = call(dict(fields, language=home, response_format="json"))
     return j.get("text") or ""
 
 

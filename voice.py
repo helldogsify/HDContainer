@@ -1354,7 +1354,8 @@ class VoiceController:
                     for part in parts:
                         trs.append(ve.cloud_transcribe(part, ve.GROQ_URL, qk, ve.GROQ_STT,
                                                        self.get_live("lang"), vocab,
-                                                       timeout=6 + min(dur, STT_PART_S) / 10))
+                                                       timeout=6 + min(dur, STT_PART_S) / 10,
+                                                       home=LANG_GET()))
                     if len(parts) > 1:
                         self.log("voice: groq stt in %d parts" % len(parts))
                     text, heard = ve.clean_transcript(" ".join(t.strip() for t in trs)), True
