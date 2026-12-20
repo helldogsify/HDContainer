@@ -1,3 +1,3 @@
-## HDContainer 1.22.2
+## HDContainer 1.22.3
 
-- Voice input: the dictation language is Russian by default instead of automatic detection (it misheard short phrases as random languages). Existing "automatic" settings switch to Russian once; Settings → Voice input can change it.
+- Boxes: hiding boxes and desktop icons by double-clicking the empty desktop is removed, together with its setting and the box menu item. Icons hidden by an earlier version come back at start.

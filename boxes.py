@@ -45,7 +45,6 @@ BSTR = {
     "appearance_menu": {"en": "Appearance…", "ru": "Оформление…", "es": "Apariencia…", "pt": "Aparência…", "de": "Aussehen…", "fr": "Apparence…", "zh": "外观…"},
     "rollup": {"en": "Roll up into the title", "ru": "Сворачивать в заголовок", "es": "Plegar en el título", "pt": "Recolher no título", "de": "In die Titelleiste einklappen", "fr": "Replier dans le titre", "zh": "折叠为标题栏"},
     "lock": {"en": "Lock position and size", "ru": "Закрепить положение", "es": "Bloquear posición", "pt": "Travar posição", "de": "Position sperren", "fr": "Verrouiller la position", "zh": "锁定位置"},
-    "no_quickhide": {"en": "Don't hide on double-click", "ru": "Не прятать двойным кликом", "es": "No ocultar con doble clic", "pt": "Não ocultar com clique duplo", "de": "Bei Doppelklick nicht ausblenden", "fr": "Ne pas masquer au double-clic", "zh": "双击时不隐藏"},
     "refresh": {"en": "Refresh icons", "ru": "Обновить значки", "es": "Actualizar iconos", "pt": "Atualizar ícones", "de": "Symbole aktualisieren", "fr": "Actualiser les icônes", "zh": "刷新图标"},
     "sort": {"en": "Sort", "ru": "Сортировка", "es": "Ordenar", "pt": "Ordenar", "de": "Sortieren", "fr": "Trier", "zh": "排序"},
     "sort_name": {"en": "By name", "ru": "По имени", "es": "Por nombre", "pt": "Por nome", "de": "Nach Name", "fr": "Par nom", "zh": "按名称"},
@@ -83,7 +82,6 @@ BSTR = {
     "behavior": {"en": "Behavior", "ru": "Поведение", "es": "Comportamiento", "pt": "Comportamento", "de": "Verhalten", "fr": "Comportement", "zh": "行为"},
     "snap": {"en": "Line boxes up when moving", "ru": "Выстраивать ящики при перемещении", "es": "Alinear las cajas al moverlas", "pt": "Alinhar as caixas ao mover", "de": "Boxen beim Verschieben ausrichten", "fr": "Aligner les boîtes en les déplaçant", "zh": "移动时排列收纳盒"},
     "snap_note": {"en": "They stick to each other with the same gap and line up by their edges.", "ru": "Прилипают друг к другу с одинаковым отступом и выравниваются по краям.", "es": "Se pegan entre sí con el mismo hueco y se alinean por los bordes.", "pt": "Grudam umas nas outras com o mesmo espaço e se alinham pelas bordas.", "de": "Sie haften mit gleichem Abstand aneinander und richten ihre Kanten aus.", "fr": "Elles se collent avec le même écart et s’alignent par les bords.", "zh": "以相同间距相互吸附，并按边缘对齐。"},
-    "quickhide": {"en": "Double-click the empty desktop to hide boxes and icons", "ru": "Двойной клик по рабочему столу прячет ящики и значки", "es": "Doble clic en el escritorio vacío oculta cajas e iconos", "pt": "Clique duplo na área de trabalho vazia oculta caixas e ícones", "de": "Doppelklick auf den leeren Desktop blendet Boxen und Symbole aus", "fr": "Double-clic sur le bureau vide : masquer boîtes et icônes", "zh": "双击桌面空白处隐藏收纳盒和图标"},
     "arrange": {"en": "Arrange", "ru": "Расстановка", "es": "Colocación", "pt": "Disposição", "de": "Anordnung", "fr": "Disposition", "zh": "排列"},
     "box_w": {"en": "Box width", "ru": "Ширина ящика", "es": "Ancho de caja", "pt": "Largura da caixa", "de": "Boxbreite", "fr": "Largeur des boîtes", "zh": "收纳盒宽度"},
     "icons_row": {"en": "Icons per row", "ru": "Значков в строке", "es": "Iconos por fila", "pt": "Ícones por linha", "de": "Symbole pro Zeile", "fr": "Icônes par ligne", "zh": "每行图标数"},
@@ -118,7 +116,7 @@ BG_COLORS = [None, "#2b5ea7", "#4c8bf5", "#64d2ff", "#1a9e8f", "#34c759",
 TITLE_COLORS = ["#f4f6fa", "#c9ced8", "#1d1f24", "#ffd60a", "#64d2ff", "#ff9f0a"]
 STYLE_DEFAULT = {"color": None, "transp": 30, "hover_transp": 10, "font": "Segoe UI Semibold",
                  "font_size": 11, "bold": False, "title_color": "#f4f6fa"}
-OPTS_DEFAULT = {"round": True, "border": False, "badge": True, "icon_size": 48, "snap": True, "quickhide": True,
+OPTS_DEFAULT = {"round": True, "border": False, "badge": True, "icon_size": 48, "snap": True,
                 "box_w": 300, "gap": 12,           # box_w / gap: plain screen pixels, as the user sets them
                 "layout": None}                    # the last Arrange place while the boxes keep it
 
@@ -149,7 +147,6 @@ LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, HWND, UINT, WPARAM, LPARAM)
 ENUMPROC = ctypes.WINFUNCTYPE(BOOL, HWND, LPARAM)
 MONENUMPROC = ctypes.WINFUNCTYPE(BOOL, VP, VP, ctypes.POINTER(wintypes.RECT), LPARAM)
-HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, WPARAM, LPARAM)
 POINT, RECT = wintypes.POINT, wintypes.RECT
 
 
@@ -216,15 +213,6 @@ class SHFILEOPSTRUCTW(ctypes.Structure):
                 ("lpszProgressTitle", wintypes.LPCWSTR)]
 
 
-class LVHITTESTINFO(ctypes.Structure):
-    _fields_ = [("pt", POINT), ("flags", UINT), ("iItem", ctypes.c_int), ("iSubItem", ctypes.c_int),
-                ("iGroup", ctypes.c_int)]
-
-
-class MSLLHOOKSTRUCT(ctypes.Structure):
-    _fields_ = [("pt", POINT), ("mouseData", DWORD), ("flags", DWORD), ("time", DWORD), ("dwExtraInfo", ctypes.c_size_t)]
-
-
 class SHDRAGIMAGE(ctypes.Structure):
     _fields_ = [("size", SIZE), ("offset", POINT), ("hbmp", VP), ("crColorKey", DWORD)]
 
@@ -263,7 +251,6 @@ _d(user32.KillTimer, BOOL, [HWND, ctypes.c_size_t])
 _d(user32.SetCursor, VP, [VP])
 _d(user32.LoadCursorW, VP, [VP, VP])
 _d(user32.GetKeyState, ctypes.c_short, [ctypes.c_int])
-_d(user32.GetDoubleClickTime, UINT, [])
 _d(user32.GetSystemMetrics, ctypes.c_int, [ctypes.c_int])
 _d(user32.EnumDisplayMonitors, BOOL, [VP, VP, MONENUMPROC, LPARAM])
 _d(user32.GetMonitorInfoW, BOOL, [VP, VP])
@@ -278,9 +265,6 @@ _d(user32.PostMessageW, BOOL, [HWND, UINT, WPARAM, LPARAM])
 _d(user32.SendMessageW, LRESULT, [HWND, UINT, WPARAM, LPARAM])
 _d(user32.SendMessageTimeoutW, LRESULT, [HWND, UINT, WPARAM, LPARAM, UINT, UINT, ctypes.POINTER(ctypes.c_size_t)])
 _d(user32.GetWindowThreadProcessId, DWORD, [HWND, ctypes.POINTER(DWORD)])
-_d(user32.SetWindowsHookExW, VP, [ctypes.c_int, HOOKPROC, VP, DWORD])
-_d(user32.CallNextHookEx, LRESULT, [VP, ctypes.c_int, WPARAM, LPARAM])
-_d(user32.UnhookWindowsHookEx, BOOL, [VP])
 _d(user32.GetMessageW, BOOL, [VP, HWND, UINT, UINT])
 _d(user32.PostThreadMessageW, BOOL, [DWORD, UINT, WPARAM, LPARAM])
 _d(user32.OpenClipboard, BOOL, [HWND])
@@ -360,7 +344,6 @@ FO_MOVE, FO_COPY = 1, 2
 FOF_NOCONFIRMMKDIR, FOF_ALLOWUNDO, FOF_RENAMEONCOLLISION = 0x200, 0x40, 0x8
 CF_HDROP = 15
 IDC_ARROW, IDC_SIZEWE, IDC_SIZENS, IDC_SIZENWSE, IDC_SIZEALL = 32512, 32644, 32645, 32642, 32646
-LVM_HITTEST = 0x1012
 SHCNE_UPDATEDIR, SHCNF_PATHW = 0x1000, 0x5
 SHCNE_ASSOCCHANGED, SHCNF_IDLIST = 0x08000000, 0x0
 SIGDN_NORMALDISPLAY, SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_FILESYSPATH = 0x0, 0x80028000, 0x80058000
@@ -1652,8 +1635,7 @@ class Box:
         self.refresh_items()
         self.render()
         user32.SetWindowPos(self.hwnd, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)  # HWND_TOP
-        if not (self.mgr.hidden and not self.d.get("no_quickhide")):
-            user32.ShowWindow(self.hwnd, 4)                                                     # SW_SHOWNOACTIVATE
+        user32.ShowWindow(self.hwnd, 4)                                                         # SW_SHOWNOACTIVATE
         if self.mgr.ole_ok:
             self.target = DropTarget(self)
             hr = ole32.RegisterDragDrop(self.hwnd, self.target.ptr)
@@ -2357,127 +2339,6 @@ class FolderWatch:
                 self._live = set()
 
 
-# ---------------------------------------------------------------------------
-# double-click on the empty desktop (low-level mouse hook on its own thread)
-# ---------------------------------------------------------------------------
-WINEVENTPROC = ctypes.WINFUNCTYPE(None, VP, DWORD, HWND, ctypes.c_long, ctypes.c_long, DWORD, DWORD)
-_d(user32.SetWinEventHook, VP, [DWORD, DWORD, VP, WINEVENTPROC, DWORD, DWORD, DWORD])
-_d(user32.UnhookWinEvent, BOOL, [VP])
-_d(user32.GetAsyncKeyState, ctypes.c_short, [ctypes.c_int])
-_d(user32.DispatchMessageW, VP, [VP])
-_d(user32.GetForegroundWindow, HWND, [])
-EVENT_SYSTEM_FOREGROUND = 0x0003
-DESKTOP_CLASSES = ("Progman", "WorkerW")
-
-
-class DesktopDoubleClick:
-    """A low-level mouse hook calls into Python on every mouse event of the whole system
-    (and holds the pointer while the GIL is busy), so it is installed only while the desktop
-    is the foreground window. An out-of-context foreground WinEvent (asynchronous, only on
-    foreground switches) installs and removes it; the click that brought the desktop to the
-    front is taken as the first click of a double-click."""
-
-    def __init__(self, log):
-        self.log = log
-        self.events = queue.Queue()
-        self._tid = 0
-        self._last = (0, 0, 0)
-        self._proc = HOOKPROC(self._cb)
-        self._ev_proc = WINEVENTPROC(self._on_foreground)
-        self._hook = None
-
-    def _cb(self, code, wp, lp):
-        if code == 0 and wp == WM_LBUTTONDOWN:
-            ms = ctypes.cast(lp, ctypes.POINTER(MSLLHOOKSTRUCT))[0]
-            t, x, y = ms.time, ms.pt.x, ms.pt.y
-            lt, lx, ly = self._last
-            if t - lt <= user32.GetDoubleClickTime() and abs(x - lx) <= 4 and abs(y - ly) <= 4:
-                self.events.put((x, y))
-                self._last = (0, 0, 0)
-                _wake()
-            else:
-                self._last = (t, x, y)
-        return user32.CallNextHookEx(None, code, wp, lp)
-
-    def _set_hook(self, on):
-        """Hook thread only."""
-        if on and not self._hook:
-            self._hook = user32.SetWindowsHookExW(14, self._proc, _HINST, 0)      # WH_MOUSE_LL
-            if not self._hook:
-                self.log("boxes: mouse hook failed: %d" % ctypes.get_last_error())
-        elif not on and self._hook:
-            user32.UnhookWindowsHookEx(self._hook)
-            self._hook = None
-            self._last = (0, 0, 0)
-
-    def _on_foreground(self, _hook, _ev, hwnd, _obj, _child, _tid, ms):
-        try:
-            desk = bool(hwnd) and _class_of(hwnd) in DESKTOP_CLASSES
-            if desk and not self._hook:
-                self._set_hook(True)
-                if user32.GetAsyncKeyState(0x01) & 0x8000:            # a click brought the desktop up
-                    pt = POINT()
-                    user32.GetCursorPos(ctypes.byref(pt))
-                    self._last = (ms, pt.x, pt.y)
-            elif not desk and self._hook:
-                self._set_hook(False)
-        except Exception:
-            pass
-
-    def start(self):
-        ready = threading.Event()
-
-        def run():
-            self._tid = kernel32.GetCurrentThreadId()
-            ev = user32.SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None,
-                                        self._ev_proc, 0, 0, 0)               # WINEVENT_OUTOFCONTEXT
-            fg = user32.GetForegroundWindow()
-            # no foreground event support, or the desktop / nothing is in front now: hook on
-            self._set_hook(not ev or not fg or _class_of(fg) in DESKTOP_CLASSES)
-            ready.set()
-            msg = (ctypes.c_byte * 64)()
-            while user32.GetMessageW(msg, None, 0, 0) > 0:
-                user32.DispatchMessageW(msg)
-            if ev:
-                user32.UnhookWinEvent(ev)
-            self._set_hook(False)
-        threading.Thread(target=run, daemon=True, name="hdc-box-dblclick").start()
-        ready.wait(2.0)
-
-    def stop(self):
-        if self._tid:
-            user32.PostThreadMessageW(self._tid, WM_QUIT, 0, 0)
-            self._tid = 0
-
-
-def listview_hit(lv, x, y):
-    """Item index under a screen point in Explorer's desktop list view (-1: empty)."""
-    pid = DWORD()
-    user32.GetWindowThreadProcessId(lv, ctypes.byref(pid))
-    hp = kernel32.OpenProcess(0x8 | 0x10 | 0x20, False, pid.value)      # VM_OPERATION|VM_READ|VM_WRITE
-    if not hp:
-        return 0
-    try:
-        size = ctypes.sizeof(LVHITTESTINFO)
-        mem = kernel32.VirtualAllocEx(hp, None, size, 0x1000, 0x04)
-        if not mem:
-            return 0
-        try:
-            p = POINT(x, y)
-            user32.ScreenToClient(lv, ctypes.byref(p))
-            info = LVHITTESTINFO(p, 0, -1, 0, 0)
-            kernel32.WriteProcessMemory(hp, mem, ctypes.byref(info), size, None)
-            # a hung Explorer must not freeze the tk thread: on timeout count it as an icon
-            res = ctypes.c_size_t(0)
-            if not user32.SendMessageTimeoutW(lv, LVM_HITTEST, 0, mem, 0x0002, 300, ctypes.byref(res)):
-                return 0
-            return ctypes.c_ssize_t(res.value).value
-        finally:
-            kernel32.VirtualFreeEx(hp, mem, 0, 0x8000)
-    finally:
-        kernel32.CloseHandle(hp)
-
-
 def _gaps(rects, limit):
     """Gaps between neighbouring boxes (side by side or one above the other)."""
     out = set()
@@ -2545,7 +2406,6 @@ class BoxManager:
         self.by_hwnd = {}
         self.host = None
         self.sig = screen_signature()
-        self.hidden = False
         self.icons = IconCache()
         self.draft = None
         self.settings_target = None         # box id the Settings tab opens on (None: all boxes)
@@ -2554,7 +2414,6 @@ class BoxManager:
         self._save_at = 0.0
         self._scan_at = 0.0
         self._menu_cm = None                # IContextMenu2/3 while a shell menu is open
-        self.dbl = None
         self.ole_ok = ole32.OleInitialize(None) in (0, 1)     # S_OK / S_FALSE
         if not self.ole_ok:
             log("boxes: OLE unavailable on the UI thread, drag-and-drop off")
@@ -2577,13 +2436,14 @@ class BoxManager:
             _CLASSES_DONE.append(True)
         self.owner = user32.CreateWindowExW(WS_EX_TOOLWINDOW, self.OWNER_CLASS, "HDContainer boxes", WS_POPUP,
                                             0, 0, 0, 0, None, None, _HINST, None)
-        if self.data.get("icons_hidden"):                    # we quit (or died) with the icons hidden
+        if self.data.get("icons_hidden"):                    # an older version quit (or died) with the icons hidden
             self._show_icons(True)
             self.data["icons_hidden"] = False
             self.save()
         for d in self.data["boxes"]:
             self.boxes.append(Box(self, d))
-        self._apply_quickhide()
+        for d in self.data["boxes"]:
+            d.pop("no_quickhide", None)                     # double-click hiding was removed in 1.22.3
         self._dh = None                     # (host, defview) found last time, see _desktop_host
         self.screens_dirty, self._screens_t = True, 0.0
         self._full_scan_at = 0.0
@@ -2656,8 +2516,8 @@ class BoxManager:
                     data["box_styles"][b["id"]] = st
                 for k in ("color", "alpha", "pinned"):
                     b.pop(k, None)
-            if "quickhide" in data:
-                data["opts"]["quickhide"] = bool(data.pop("quickhide"))
+            data.pop("quickhide", None)
+            data["opts"].pop("quickhide", None)
             for k in ("rules", "desktop_seen"):
                 data.pop(k, None)
         data["v"] = DATA_VERSION
@@ -2803,9 +2663,6 @@ class BoxManager:
                         b.animate_to(b.target_h())                 # items came or went: the height follows
             if changed:
                 self._check_moved_icons()
-            if self.dbl is not None:
-                while not self.dbl.events.empty():
-                    self._desktop_dblclick(*self.dbl.events.get())
         except Exception as ex:
             self.log("boxes results failed: %r" % ex)
 
@@ -2879,11 +2736,6 @@ class BoxManager:
 
     def on_explorer_restart(self):
         self.host = None
-        # L28: the new icon view is visible, so the boxes come back visible too
-        if getattr(self, "hidden", False):
-            self.hidden = False
-            self.data["icons_hidden"] = False
-            self.save_soon()
         for b in self.boxes:
             if b.hwnd and not user32.IsWindow(b.hwnd):
                 self.by_hwnd.pop(b.hwnd, None)
@@ -3213,7 +3065,6 @@ class BoxManager:
             for i, k in enumerate(("name", "type", "date", "manual")):
                 add(so, 0x9300 + i, B("sort_" + k), checked=box.d.get("sort", "name") == k)
             add(menu, 0x9011, B("lock"), checked=bool(box.d.get("locked")))
-            add(menu, 0x9012, B("no_quickhide"), checked=bool(box.d.get("no_quickhide")))
             user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
             add(menu, 0x9006, B("open_folder"))
             add(menu, 0x9013, B("refresh"))
@@ -3243,10 +3094,6 @@ class BoxManager:
             box.refresh_items()
         elif cmd == 0x9011:
             box.d["locked"] = not box.d.get("locked")
-        elif cmd == 0x9012:
-            box.d["no_quickhide"] = not box.d.get("no_quickhide")
-            if self.hidden and box.hwnd:
-                user32.ShowWindow(box.hwnd, 4 if box.d["no_quickhide"] else 0)
         elif cmd == 0x9006:
             if box.folder:
                 shell32.ShellExecuteW(None, "open", box.folder, None, None, 1)
@@ -3319,11 +3166,8 @@ class BoxManager:
         self.data["boxes"].append(d)
         box = Box(self, d)
         self.boxes.append(box)
-        if self.hidden:
-            self.set_hidden(False)
         self._ensure_windows()                              # finds the desktop and creates the window now
         self.save()
-        self._apply_quickhide()
         return box
 
     def new_box_dialog(self, at=None):
@@ -3405,46 +3249,12 @@ class BoxManager:
         self.data["box_styles"].pop(box.id, None)
         self.save()
         self._check_moved_icons()                           # This PC & co. went back to the desktop with the files
-        self._apply_quickhide()
-
-    # ---- double-click on the empty desktop: hide / show boxes and icons ----
-    def _apply_quickhide(self):
-        want = bool(self.opt("quickhide")) and bool(self.boxes)
-        if want and self.dbl is None:
-            self.dbl = DesktopDoubleClick(self.log)
-            self.dbl.start()
-        elif not want and self.dbl is not None:
-            self.dbl.stop()
-            self.dbl = None
-            if self.hidden:
-                self.set_hidden(False)
-
-    def _desktop_dblclick(self, x, y):
-        w = user32.WindowFromPoint(POINT(x, y))
-        if not w or w in self.by_hwnd:
-            return
-        host, dv = desktop_host()
-        if not host or (w != host and user32.GetAncestor(w, 2) != host):     # GA_ROOT: not the desktop
-            return
-        lv = user32.FindWindowExW(dv, None, "SysListView32", None) if dv else None
-        if lv and user32.IsWindowVisible(lv) and listview_hit(lv, x, y) != -1:
-            return                                                         # on an icon: Explorer opens it
-        self.set_hidden(not self.hidden)
 
     def _show_icons(self, show):
         _host, dv = desktop_host()
         lv = user32.FindWindowExW(dv, None, "SysListView32", None) if dv else None
         if lv:
             user32.ShowWindow(lv, 5 if show else 0)
-
-    def set_hidden(self, on):
-        self.hidden = on
-        for b in self.boxes:
-            if b.hwnd and not b.d.get("no_quickhide"):
-                user32.ShowWindow(b.hwnd, 0 if on else 4)
-        self._show_icons(not on)
-        self.data["icons_hidden"] = on
-        self.save()
 
     # ---- iTop import ----
     @staticmethod
@@ -3535,13 +3345,7 @@ class BoxManager:
                 items += self._itop_fill(box, self._itop_members(src_dir, sec))
             except Exception as ex:
                 self.log("itop import of %r failed: %r" % (name, ex))
-        cfg_path = os.path.join(src_dir, "Config.ini")
-        if os.path.isfile(cfg_path):
-            act = self._read_ini(cfg_path)
-            if act.has_section("Actions") and act["Actions"].get("Dclicking") in ("0", "1"):
-                self.data["opts"]["quickhide"] = act["Actions"].get("Dclicking") == "1"
         self.save()
-        self._apply_quickhide()
         self._scan_at = 0
         return n, items
 
@@ -3572,7 +3376,6 @@ class BoxManager:
         for k in ("style", "box_styles", "opts"):
             self.data[k] = d[k]
         self.save()
-        self._apply_quickhide()
         self.redraw_all()
 
     def _set_style(self, key, value):
@@ -3689,8 +3492,6 @@ class BoxManager:
         b2 = tk.Frame(body, bg=sf)
         b2.pack(fill="x")
         self.app._setting_check(b2, B("snap"), bool(self.opt("snap")), lambda v: self._set_opt("snap", bool(v)), pad)
-        self.app._setting_check(b2, B("quickhide"), bool(self.opt("quickhide")),
-                                lambda v: self._set_opt("quickhide", bool(v)), pad)
 
         header(B("arrange"), top=20)
         grid = tk.Frame(body, bg=sf)
@@ -4097,11 +3898,6 @@ class BoxManager:
     def shutdown(self):
         if self.fw is not None:
             self.fw.stop()
-        if self.dbl is not None:
-            self.dbl.stop()
-        if self.hidden:
-            self._show_icons(True)
-            self.data["icons_hidden"] = False
         self.save()
         for b in self.boxes:
             b.destroy()
