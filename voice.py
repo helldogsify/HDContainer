@@ -55,8 +55,10 @@ def vocab_cut(text, budget=800):
         used += 1 if ord(ch) < 128 else 2
         if used > budget:
             cut = t[:i]
-            sp = max(cut.rfind(" "), cut.rfind(","))
-            return (cut[:sp] if sp > 0 else cut).rstrip(" ,")
+            if "," in t:
+                # Glossary entries can contain spaces. Never send half a name.
+                return cut.rstrip(" ,") if ch == "," else cut.rpartition(",")[0].rstrip()
+            return (cut.rpartition(" ")[0] or cut).rstrip()
     return t
 
 
@@ -79,6 +81,8 @@ VSTR = {
     "change": {"en": "Change…", "ru": "Изменить…", "es": "Cambiar…", "pt": "Alterar…", "de": "Ändern…", "fr": "Modifier…", "zh": "更改…"},
     "hk_plain": {"en": "A plain key can't be the hotkey: it would stop working everywhere. Use a combination (Ctrl/Alt/Shift/Win + key), a single Alt/Ctrl/Shift/Win, or an F-key.", "ru": "Одиночная клавиша не может быть горячей: она перестала бы работать везде. Используйте сочетание (Ctrl/Alt/Shift/Win + клавиша), одиночный Alt/Ctrl/Shift/Win или F-клавишу.", "es": "Una tecla sola no puede ser el atajo: dejaría de funcionar en todas partes. Usa una combinación (Ctrl/Alt/Shift/Win + tecla), un Alt/Ctrl/Shift/Win solo o una tecla F.", "pt": "Uma tecla sozinha não pode ser o atalho: ela deixaria de funcionar em todo lugar. Use uma combinação (Ctrl/Alt/Shift/Win + tecla), um Alt/Ctrl/Shift/Win sozinho ou uma tecla F.", "de": "Eine einzelne Taste kann nicht die Hotkey sein: sie würde überall nicht mehr funktionieren. Nutze eine Kombination (Strg/Alt/Umschalt/Win + Taste), ein einzelnes Alt/Strg/Umschalt/Win oder eine F-Taste.", "fr": "Une touche seule ne peut pas être le raccourci : elle ne fonctionnerait plus nulle part. Utilise une combinaison (Ctrl/Alt/Maj/Win + touche), un Alt/Ctrl/Maj/Win seul ou une touche F.", "zh": "单个按键不能作为热键：它将在所有地方失效。请使用组合键（Ctrl/Alt/Shift/Win + 键）、单独的 Alt/Ctrl/Shift/Win 或 F 键。"},
     "hist_menu": {"en": "Dictation history", "ru": "История диктовок", "es": "Historial de dictados", "pt": "Histórico de ditados", "de": "Diktierverlauf", "fr": "Historique des dictées", "zh": "听写历史"},
+    "o_original": {"en": "Original transcript kept", "ru": "Оставлен исходный текст", "es": "Se conservó la transcripción original", "pt": "Transcrição original mantida", "de": "Originaltext beibehalten", "fr": "Transcription originale conservée", "zh": "已保留原始转写"},
+    "hist_audio": {"en": "Also saves the latest recording and the last long one (60 s+) locally. Clearing history deletes both.", "ru": "На этом ПК также сохраняются последняя запись и последняя длинная запись (от 60 с). При очистке истории обе удаляются.", "es": "También guarda en este equipo la última grabación y la última larga (60 s o más). Al borrar el historial se eliminan ambas.", "pt": "Salva também neste PC a última gravação e a última longa (60 s ou mais). Limpar o histórico apaga ambas.", "de": "Auch die letzte Aufnahme und die letzte lange Aufnahme (ab 60 s) werden lokal gespeichert. Beim Löschen des Verlaufs werden beide entfernt.", "fr": "Le dernier enregistrement et le dernier enregistrement long (60 s ou plus) sont aussi conservés sur ce PC. Effacer l’historique supprime les deux.", "zh": "同时在本机保存最近一次录音和最近一次长录音（至少 60 秒）。清除历史记录会删除这两份录音。"},
     "hist_empty": {"en": "No dictations yet.", "ru": "Диктовок пока нет.", "es": "Aún no hay dictados.", "pt": "Ainda não há ditados.", "de": "Noch keine Diktate.", "fr": "Aucune dictée pour l'instant.", "zh": "还没有听写记录。"},
     "hist_nomatch": {"en": "Nothing matches.", "ru": "Ничего не найдено.", "es": "Sin coincidencias.", "pt": "Nada encontrado.", "de": "Keine Treffer.", "fr": "Aucun résultat.", "zh": "没有匹配项。"},
     "hist_search": {"en": "Search…", "ru": "Поиск…", "es": "Buscar…", "pt": "Pesquisar…", "de": "Suchen…", "fr": "Rechercher…", "zh": "搜索…"},
@@ -225,6 +229,7 @@ DEFAULTS = {
     "history": True,
 }
 HISTORY_MAX = 200
+AUDIO_FILES = ("voice_last.wav", "voice_last_long.wav")
 SECRET_KEYS = {"stt_key", "an_key", "oa_key", "share_token", "rm_key", "gm_key", "gm_key_rm", "gq_key", "gq_key_rm"}
 
 # ---------------------------------------------------------------------------
@@ -1321,25 +1326,66 @@ class VoiceController:
         vs.clip_restore(snap)
         return txt
 
-    def _keep_long_audio(self, wav, dur):
-        """A dictation over a minute is kept as voice_last_long.wav next to the history
-        (overwritten by the next one): if recognition fails, the speech is not lost."""
-        if dur < 60 or not self.get_live("history"):
-            return
-        path = os.path.join(os.path.dirname(self.history_file), "voice_last_long.wav")
-        try:
-            with open(path + ".tmp", "wb") as f:
-                f.write(wav)
-            os.replace(path + ".tmp", path)
-        except OSError as ex:
-            self.log("voice: keeping the long recording failed: %r" % ex)
+    @staticmethod
+    def _audio_identity(path):
+        # os.replace installs a different file even when the clock has not
+        # advanced. Keep a JSON-stable list, including the Windows file index.
+        st = os.stat(path)
+        return [st.st_ino, st.st_mtime_ns, st.st_size]
+
+    def _keep_audio(self, rec, wav):
+        """Save the full capture before recognition, even if STT later fails.
+        Keep the existing long-recording slot independent of short dictations."""
+        saved = {}
+        if not self.get_live("history"):
+            return saved
+        for name in AUDIO_FILES:
+            if name == "voice_last_long.wav" and rec.sent_duration < 60:
+                continue
+            path = os.path.join(os.path.dirname(self.history_file), name)
+            tmp = path + ".tmp"
+            try:
+                if name == "voice_last.wav":
+                    rec.save_original(tmp)
+                else:
+                    with open(tmp, "wb") as f:
+                        f.write(wav)
+                with self._hist_lock:
+                    if self.get_live("history"):
+                        os.replace(tmp, path)
+                        saved[name] = self._audio_identity(path)
+            except Exception as ex:
+                self.log("voice: saving %s failed: %r" % (name, ex))
+            finally:
+                try:
+                    os.remove(tmp)
+                except FileNotFoundError:
+                    pass
+                except OSError as ex:
+                    self.log("voice: audio temp cleanup failed: %r" % ex)
+        return saved
+
+    def _remove_audio(self, saved=None):
+        # Only fixed filenames are allowed. Older entries must never remove
+        # the newer recording that has since replaced their own.
+        for name in AUDIO_FILES:
+            path = os.path.join(os.path.dirname(self.history_file), name)
+            try:
+                if saved is None or (name in saved and saved[name] == self._audio_identity(path)):
+                    os.remove(path)
+            except FileNotFoundError:
+                pass
+            except OSError as ex:
+                self.log("voice: removing %s failed: %r" % (name, ex))
 
     def _pipeline(self, s):
         t0 = time.time()
         text = ""
+        audio = {}
         try:
             wav = s.rec.wav_bytes()
-            self._keep_long_audio(wav, getattr(s.rec, "sent_duration", 0.0))
+            audio = self._keep_audio(s.rec, wav)
+            self.log("voice: after trim %.2fs" % s.rec.sent_duration)
             gm_clean = None
             heard = False
             qk = self._gq_key("stt")
@@ -1358,7 +1404,9 @@ class VoiceController:
                                                        home=LANG_GET()))
                     if len(parts) > 1:
                         self.log("voice: groq stt in %d parts" % len(parts))
-                    text, heard = ve.clean_transcript(" ".join(t.strip() for t in trs)), True
+                    transcript = " ".join(t.strip() for t in trs)
+                    self.log("voice: before cleanup %d chars" % len(transcript))
+                    text, heard = ve.clean_transcript(transcript), True
                     self.log("voice: groq stt %.1fs -> %d chars" % (time.time() - t0, len(text)))
                 except ve.VoiceError as ex:
                     self._gq_failed("stt", ex)
@@ -1400,18 +1448,22 @@ class VoiceController:
             self.log("voice: probe uia=%s ctrl=%s cls=%r editable=%s sel=%d"
                      % (probe.get("uia"), probe.get("ctrl"), probe.get("cls"), editable,
                         len(sel or "")))
-            text = ve.glossary_fix(text, self.get_live("stt_prompt"))
+            glossary = self.get_live("stt_prompt")
+            text = ve.glossary_fix(text, glossary)
             answer, warn = False, ""
             if not sel and not ve.COMMAND_HINT.search(text) and (
                     not self.get_live("cleanup") or gm_clean):
-                result = gm_clean if (gm_clean and self.get_live("cleanup")) else text
+                if gm_clean and self.get_live("cleanup"):
+                    result, answer = ve.split_answer(gm_clean)
+                else:
+                    result = text
                 if s.runner:
                     s.runner.cancel()
             else:
                 self._post("stage", state="think", title=V("o_think"), sub=text)
                 t1 = time.time()
                 try:
-                    raw = self._llm_fast(ve.user_message(text, sel, self.get_live("stt_prompt")), s.runner)
+                    raw = self._llm_fast(ve.user_message(text, sel, glossary), s.runner)
                     result, answer = ve.split_answer(raw)
                     self.log("voice: llm %.1fs answer=%s" % (time.time() - t1, answer))
                 except ve.VoiceError as ex:
@@ -1419,13 +1471,20 @@ class VoiceController:
                         raise
                     self.log("voice: llm failed, raw text: %s" % ex)
                     result, warn = text, V("o_raw")
+            if not sel:
+                if not answer and not ve.transform_requested(text):
+                    result = ve.restore_glossary(text, result, glossary)
+                reason = ve.cleanup_rejection(text, result, answer)
+                if reason:
+                    self.log("voice: cleanup rejected (%s), using transcript" % reason)
+                    result, answer, warn = text, False, V("o_original")
             if not result.strip():
                 self._post("final", state="nothing", title=V("o_nothing"))
                 return
             how = self._deliver(s, result, bool(editable) and not answer, typing_ok=not answer)
             if answer:
                 how = "answer"
-            self._history_add(result, how, raw=text if text.strip() != result.strip() else "")
+            self._history_add(result, how, raw=text if text.strip() != result.strip() else "", audio=audio)
             title = {"pasted": V("o_pasted"), "copied": V("o_copied_paste"), "answer": V("o_answer")}[how]
             self._post("final", state=how, title=warn or title, sub=result)
             self.log("voice: done %s in %.1fs" % (how, time.time() - s.t0))
@@ -1433,7 +1492,7 @@ class VoiceController:
             msg = str(ex)
             self.log("voice error: %s" % msg)
             if text:
-                self._history_add(text, "error")     # распознанное не теряем
+                self._history_add(text, "error", audio=audio)     # распознанное не теряем
             if msg in ("model_missing", "claude_missing"):
                 self._post("final", state="setup", title=V("o_setup"), sub=V("o_click"), clickable=True)
             else:
@@ -1441,7 +1500,7 @@ class VoiceController:
         except Exception as ex:
             self.log("voice pipeline crash:\n" + traceback.format_exc())
             if text:
-                self._history_add(text, "error")
+                self._history_add(text, "error", audio=audio)
             self._post("final", state="error", title=V("o_err"), sub=repr(ex)[:120], clickable=True)
         finally:
             s.cancelled = True        # a prewarm still starting its runner kills it itself
@@ -1576,12 +1635,15 @@ class VoiceController:
         except Exception as ex:
             self.log("voice history save: %r" % ex)
 
-    def _history_add(self, text, how, raw=""):
+    def _history_add(self, text, how, raw="", audio=None):
         # зовётся из потока обработки — под замком; окно истории обновится само
         if not self.get_live("history") or not (text or "").strip():
             return
         with self._hist_lock:
-            self.history.append({"t": time.time(), "text": text, "how": how, "raw": raw or ""})
+            entry = {"t": time.time(), "text": text, "how": how, "raw": raw or ""}
+            if audio:
+                entry["audio"] = audio
+            self.history.append(entry)
             del self.history[:-HISTORY_MAX]
             self._history_save()
         # окно истории обновит _pump при событии "final" (root.after из чужого
@@ -1591,6 +1653,8 @@ class VoiceController:
         with self._hist_lock:
             if entry in self.history:
                 self.history.remove(entry)
+                if isinstance(entry.get("audio"), dict):
+                    self._remove_audio(entry["audio"])
             self._history_save()
         self._history_refresh()
 
@@ -1599,6 +1663,7 @@ class VoiceController:
             return
         with self._hist_lock:
             self.history = []
+            self._remove_audio()
             self._history_save()
         self._history_refresh()
 
@@ -2194,6 +2259,7 @@ class VoiceController:
         # история
         self._h(V("hist_menu"))
         self._check(V("hist_keep"), "history")
+        self._note(V("hist_audio"), indent=28)
         row = self._btn_row()
         self.app._ghost_btn(row, V("hist_open"), self.open_history).pack(side="left")
 

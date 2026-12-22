@@ -707,20 +707,61 @@ def glossary_fix(text, glossary):
         for v in sorted(var, key=len, reverse=True):
             if len(v) < 4:
                 continue
-            if " " in v or not _WORD.fullmatch(v):
-                text = re.sub(r"(?<!\w)%s(?!\w)" % re.escape(v), term, text, flags=re.I)
+            if " " in term or " " in v or not _WORD.fullmatch(v):
+                # A short alias for a multiword name may follow its first
+                # word. Consume that prefix once, never duplicate it.
+                prefix, sep, _ = term.partition(" ")
+                optional = ""
+                if sep and not v.casefold().startswith(prefix.casefold() + " "):
+                    optional = r"(?:%s[ \t]+)?" % re.escape(prefix)
+                # Preserve an inflection if the only error was a word break.
+                joined = v.replace(" ", "")
+                ending = joined[len(term):] if joined.casefold().startswith(term.casefold()) else ""
+                replacement = term + (ending if ending.lower() in
+                                      ("а", "у", "е", "ом", "ы", "и", "ов", "ам", "ами", "ах") else "")
+                text = re.sub(r"(?<!\w)%s%s(?!\w)" % (optional, re.escape(v)),
+                              lambda m: replacement, text, flags=re.I)
                 continue
             vs_, ts = v, term
             if v[-1].lower() in _VOWELS and term[-1].lower() in _VOWELS:
                 vs_, ts = v[:-1], term[:-1]
-            elif v[-1].lower() in _VOWELS or term[-1].lower() in _VOWELS or " " in term:
-                text = re.sub(r"(?<!\w)%s(?!\w)" % re.escape(v), term, text, flags=re.I)
+            elif v[-1].lower() in _VOWELS or term[-1].lower() in _VOWELS:
+                text = re.sub(r"(?<!\w)%s(?!\w)" % re.escape(v), lambda m: term, text, flags=re.I)
                 continue
 
             def sub(m, ts=ts):
                 return ts + m.group(1)
             text = re.sub(r"(?<!\w)%s([^\W\d_]{0,3})(?!\w)" % re.escape(vs_), sub, text, flags=re.I)
     return text
+
+
+def restore_glossary(source, result, glossary):
+    """Restore only terms present before cleanup. Never guess new aliases or
+    change a word just because the editor introduced it in another context."""
+    if not glossary or result == source:
+        return result
+    entries = [(t, v) for t, v in parse_glossary(glossary) if v]
+
+    def contains(text, term):
+        return re.search(r"(?<!\w)%s(?!\w)" % re.escape(term), text, re.I)
+
+    # Listed inflections can map to a form other than the dictionary headword.
+    active = [(t, v) for t, v in entries if contains(source, t) or any(
+        contains(source, glossary_fix(alias, [(t, v)])) for alias in v)]
+    if not active:
+        return result
+    # Related names with and without a version number are different terms.
+    # If the editor swapped them, keep the original rather than invent a number.
+    names = {t.casefold() for t, _ in active}
+    bases = {t.rstrip("0123456789") for t in names}
+    related = [(t, v) for t, v in entries if t.casefold() not in names
+               and t.casefold().rstrip("0123456789") in bases]
+    if related:
+        check = glossary_fix(result, sorted(active + related, key=lambda pair: -len(pair[0])))
+        if any(contains(check, t) for t, _ in related):
+            return source
+        return check
+    return glossary_fix(result, active)
 
 
 def glossary_for(transcript, entries, limit=60):
@@ -747,6 +788,49 @@ def glossary_for(transcript, entries, limit=60):
         if len(hits) >= limit:
             break
     return hits
+
+
+# An ordinary cleanup must not answer a dictated question. Check the output
+# locally, before delivery, for both the LLM and Gemini's inline cleanup.
+_REFUSAL = re.compile(
+    r"\b(?:i (?:can['’]t|cannot|can not|am unable to) (?:help|assist|comply|provide|do that)"
+    r"|as an ai|не (?:могу|смогу) (?:помочь|выполнить|ответить|предоставить)"
+    r"|как (?:ии|языковая модель))\b", re.I)
+_TRANSFORM = re.compile(
+    r"\b(?:перевести|перевод на|посчитай|подставь|сделай короче|на (?:сербск|итальянск|"
+    r"португальск|польск|турецк|японск)|summarize|as a list|calculate|into english)", re.I)
+
+
+def transform_requested(source):
+    return bool(COMMAND_HINT.search(source) or _TRANSFORM.search(source))
+
+
+def cleanup_rejection(source, result, answer=False):
+    """Reason to use the transcript instead of a suspect cleanup, or None.
+    Selection edits are handled separately. Do not log the text itself."""
+    if answer:
+        return "answer"
+    if not result.strip():
+        return "empty"
+    if result == source or transform_requested(source):
+        return None
+    if _REFUSAL.search(result) and not _REFUSAL.search(source):
+        return "refusal"
+
+    # A linear comparison even for long dictations. Ignore case, punctuation,
+    # and repeated words. Leave short corrections and number formatting alone.
+    def words(s):
+        return set(re.findall(r"[^\W_]+", s.casefold().replace("ё", "е")))
+
+    before, after = words(source), words(result)
+    common = len(before & after)
+    if len(before) >= 12 and len(after) * 3 < len(before) and len(result) * 2 < len(source):
+        return "truncated"
+    if len(before) >= 4 and len(after) >= 3 and not common:
+        return "replacement"
+    if len(after) >= 6 and common * 4 < len(after) and common * 2 < len(before):
+        return "unrelated"
+    return None
 
 
 def split_answer(text):

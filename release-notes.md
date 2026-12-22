@@ -1,3 +1,5 @@
-## HDContainer 1.22.3
+## HDContainer 1.22.4
 
-- Boxes: hiding boxes and desktop icons by double-clicking the empty desktop is removed, together with its setting and the box menu item. Icons hidden by an earlier version come back at start.
+- Dictation can now keep the recognized text if cleanup returns a refusal, an answer, or a substantially different message. This check runs locally.
+- During ordinary dictation, glossary terms are checked again after cleanup so the editor cannot silently undo a listed correction.
+- With history enabled, the latest full audio is saved as `voice_last.wav` alongside the existing long recording. Clearing dictation history removes both audio files.

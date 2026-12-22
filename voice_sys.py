@@ -852,6 +852,16 @@ class Recorder:
         padn = int(pad / (self.CHUNK / 2.0 / self.RATE))
         return max(0, loud[0] - padn), min(n, loud[-1] + 1 + padn)
 
+    def save_original(self, path):
+        """Stream the untrimmed capture without altering the STT duration."""
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(self.RATE)
+            w.setnframes(sum(map(len, self.chunks)) // 2)
+            for chunk in self.chunks:
+                w.writeframesraw(chunk)
+
     def wav_bytes(self, trim=True):
         a, b = self.speech_span() if trim else (0, len(self.chunks))
         data = b"".join(self.chunks[a:b])
