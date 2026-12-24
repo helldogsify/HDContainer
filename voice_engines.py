@@ -222,7 +222,8 @@ def audio_ctx_for(duration):
 class WhisperLocal:
     IDLE_STOP = 3 * 60           # unload the model after 3 idle minutes (was 20; 1.17.0: memory only while used)
 
-    def __init__(self, root_dir, log):
+    def __init__(self, root_dir, log, *, recovery=False):
+        self.recovery = recovery
         self.dir = root_dir
         self.bin_dir = os.path.join(root_dir, "bin")
         self.log = log
@@ -313,22 +314,30 @@ class WhisperLocal:
             model_arg = os.path.relpath(self.model_path(name), self.bin_dir)
             args = [self.server_exe(), "-m", model_arg, "--host", "127.0.0.1",
                     "--port", str(self.port), "-t", str(threads), "-l", lang or "auto"]
-            logf = open(os.path.join(self.dir, "whisper_server.log"), "ab")
-            self.proc = subprocess.Popen(args, cwd=self.bin_dir, stdin=subprocess.DEVNULL,
-                                         stdout=logf, stderr=logf,
-                                         creationflags=CREATE_NO_WINDOW)
-            logf.close()
+            # Unattended recovery uses CPU only and never stores server output
+            # (which can contain the transcript) in the diagnostic log.
+            if self.recovery:
+                args.append("-ng")
+            log_path = os.devnull if self.recovery else os.path.join(self.dir, "whisper_server.log")
+            with open(log_path, "ab") as logf:
+                self.proc = subprocess.Popen(args, cwd=self.bin_dir, stdin=subprocess.DEVNULL,
+                                             stdout=logf, stderr=logf,
+                                             creationflags=CREATE_NO_WINDOW)
             vs.adopt_process(self.proc)
             self.model, self.lang = name, lang
             self.log("whisper-server start model=%s lang=%s port=%d t=%d"
                      % (name, lang, self.port, threads))
-            end = time.time() + 120
+            end = time.time() + (15 if self.recovery else 120)
             while time.time() < end:
                 if not self.alive():
                     raise VoiceError("whisper-server exited (rc=%s)" % self.proc.returncode
                                      if self.proc else "whisper-server exited")
                 try:
-                    urllib.request.urlopen("http://127.0.0.1:%d/" % self.port, timeout=1).close()
+                    if self.recovery:
+                        with socket.create_connection(("127.0.0.1", self.port), timeout=1):
+                            pass
+                    else:
+                        urllib.request.urlopen("http://127.0.0.1:%d/" % self.port, timeout=1).close()
                     self.last_used = time.time()
                     return True
                 except urllib.error.HTTPError:
@@ -350,8 +359,20 @@ class WhisperLocal:
         if prompt:
             fields["prompt"] = prompt
         body, ctype = _multipart(fields, {"file": ("speech.wav", wav, "audio/wav")})
-        j = _http_json("http://127.0.0.1:%d/inference" % self.port, body,
-                       {"Content-Type": ctype}, timeout=max(300, len(wav) / 32000.0))
+        if self.recovery:
+            # Direct loopback only: never pass microphone audio to a configured proxy.
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=90)
+            try:
+                conn.request("POST", "/inference", body, {"Content-Type": ctype})
+                reply = conn.getresponse()
+                if reply.status != 200:
+                    raise VoiceError("local recovery failed")
+                j = json.loads(reply.read(_MAX_RESPONSE))
+            finally:
+                conn.close()
+        else:
+            j = _http_json("http://127.0.0.1:%d/inference" % self.port, body,
+                           {"Content-Type": ctype}, timeout=max(300, len(wav) / 32000.0))
         self.last_used = time.time()
         if isinstance(j, dict) and j.get("error"):
             raise VoiceError(str(j["error"])[:200])
@@ -389,7 +410,7 @@ LANG_NAMES = {"ru": "russian", "en": "english", "es": "spanish", "pt": "portugue
               "de": "german", "fr": "french", "zh": "chinese"}
 
 
-def cloud_transcribe(wav, url, key, model, lang, prompt="", timeout=120, home=""):
+def cloud_transcribe(wav, url, key, model, lang, prompt="", timeout=120, home="", segments=None):
     """home: with lang "auto", the user's own language code (the UI language). Whisper
     guesses the language of a short phrase badly (a 1 s Russian phrase came back as
     «2 Soco», «Dá esse ссылку», «Niezwierzystna komando»): when the detected language is
@@ -399,7 +420,8 @@ def cloud_transcribe(wav, url, key, model, lang, prompt="", timeout=120, home=""
         raise VoiceError("no STT url")
     auto = not lang or lang == "auto"
     check = auto and home in LANG_NAMES
-    fields = {"model": model or "whisper-1", "response_format": "verbose_json" if check else "json"}
+    verbose = check or segments is not None
+    fields = {"model": model or "whisper-1", "response_format": "verbose_json" if verbose else "json"}
     if not auto:
         fields["language"] = lang
     if prompt:
@@ -416,6 +438,8 @@ def cloud_transcribe(wav, url, key, model, lang, prompt="", timeout=120, home=""
     got = str(j.get("language") or "").lower()
     if check and got and got not in (LANG_NAMES[home], home, "english", "en"):
         j = call(dict(fields, language=home, response_format="json"))
+    if segments is not None and isinstance(j.get("segments"), list):
+        segments.extend(j["segments"])
     return j.get("text") or ""
 
 

@@ -30,6 +30,7 @@ from ctypes import wintypes
 import tkinter as tk
 
 import voice_engines as ve
+import voice_recovery as vr
 import voice_sys as vs
 
 try:
@@ -183,6 +184,9 @@ VSTR = {
     "o_listen_sub": {"en": "%s · Esc — cancel", "ru": "%s · Esc — отмена", "es": "%s · Esc — cancelar", "pt": "%s · Esc — cancelar", "de": "%s · Esc — Abbrechen", "fr": "%s · Échap — annuler", "zh": "%s · Esc — 取消"},
     "o_warm": {"en": "Loading speech model…", "ru": "Загружаю модель речи…", "es": "Cargando el modelo de voz…", "pt": "Carregando o modelo de fala…", "de": "Sprachmodell wird geladen…", "fr": "Chargement du modèle vocal…", "zh": "正在加载语音模型…"},
     "o_recog": {"en": "Recognizing", "ru": "Распознаю", "es": "Reconociendo", "pt": "Reconhecendo", "de": "Erkenne", "fr": "Reconnaissance", "zh": "正在识别"},
+    "o_recheck": {"en": "Checking audio locally", "ru": "Проверяю запись на ПК", "es": "Verificando audio local", "pt": "Verificando áudio local", "de": "Prüfe Aufnahme lokal", "fr": "Vérification audio locale", "zh": "正在本机复核录音"},
+    "o_repaired": {"en": "Passage restored locally", "ru": "Фрагмент восстановлен", "es": "Fragmento recuperado", "pt": "Trecho recuperado", "de": "Abschnitt ergänzt", "fr": "Passage récupéré", "zh": "已在本机恢复片段"},
+    "o_gap": {"en": "Possible missing speech", "ru": "Возможен пропуск речи", "es": "Posible omisión", "pt": "Possível omissão", "de": "Mögliche Lücke", "fr": "Passage peut-être omis", "zh": "可能有语音遗漏"},
     "o_think": {"en": "Thinking", "ru": "Обрабатываю", "es": "Procesando", "pt": "Processando", "de": "Verarbeite", "fr": "Traitement", "zh": "正在处理"},
     "o_pasted": {"en": "Inserted", "ru": "Вставлено", "es": "Insertado", "pt": "Inserido", "de": "Eingefügt", "fr": "Inséré", "zh": "已插入"},
     "o_copied": {"en": "Copied to clipboard", "ru": "Скопировано в буфер", "es": "Copiado al portapapeles", "pt": "Copiado para a área de transferência", "de": "In die Zwischenablage kopiert", "fr": "Copié dans le presse-papiers", "zh": "已复制到剪贴板"},
@@ -1225,6 +1229,8 @@ class VoiceController:
                 try:
                     if kind == "stage":
                         self.overlay.show(kw["state"], kw["title"], kw.get("sub", ""))
+                        if kw.get("label"):
+                            self.overlay.update(label=True)
                     elif kind == "final":
                         # state first: whatever fails below, the hotkey must work again
                         self.state = "idle"
@@ -1232,6 +1238,8 @@ class VoiceController:
                         self.overlay.show(kw["state"], kw["title"], kw.get("sub", ""),
                                           clickable=kw.get("clickable", False))
                         self._history_refresh()
+                        if kw.get("label"):
+                            self.overlay.update(label=True)
                     elif kind == "call":
                         kw["fn"]()
                     elif kind == "test":
@@ -1426,6 +1434,36 @@ class VoiceController:
                 ok = False
         return ok
 
+    def _check_gaps(self, rec, parts, trs, timings):
+        """Return a replacement or a warning. Never retry through a cloud service."""
+        checking = False
+        try:
+            first, _ = rec.speech_span()
+            for index, (part, original, segments) in enumerate(zip(parts, trs, timings)):
+                # Recorder writes a 44-byte PCM header and CHUNK bytes per RMS frame.
+                count = (len(part) - 44 + rec.CHUNK - 1) // rec.CHUNK
+                levels = rec.chunk_rms[first:first + count]
+                first += count
+                gap = vr.detect(original, segments, levels)
+                if not gap:
+                    continue
+                checking = True
+                self._post("stage", state="recog", title=V("o_recheck"), label=True)
+                t = time.monotonic()
+                local = vr.transcribe(self.whisper.dir, part, gap)
+                fixed = vr.merge(original, gap, local) if local else None
+                self.log("voice: local gap check %.1f-%.1fs in %.1fs repaired=%s"
+                         % (gap.start, gap.end, time.monotonic() - t, bool(fixed)))
+                if not fixed:
+                    return None, V("o_gap")
+                patched = list(trs)
+                patched[index] = fixed
+                return ve.clean_transcript(" ".join(patched)), V("o_repaired")
+        except Exception as ex:
+            # A missing local model or invalid timing metadata must not lose the transcript.
+            self.log("voice: local gap check failed: " + type(ex).__name__)
+        return None, V("o_gap") if checking else ""
+
     def _pipeline(self, s):
         t0 = time.time()
         text = ""
@@ -1445,12 +1483,15 @@ class VoiceController:
                     dur = getattr(s.rec, "sent_duration", 0.0)
                     # Groq takes at most 25 MB (~13 min): longer speech goes in 10-min pieces
                     parts = s.rec.wav_parts(STT_PART_S) if dur > STT_PART_S else [wav]
-                    trs = []
+                    trs, timings = [], []
+                    lang = self.get_live("lang")
                     for part in parts:
+                        segments = [] if lang == "ru" and dur >= 12 else None
                         trs.append(ve.cloud_transcribe(part, ve.GROQ_URL, qk, ve.GROQ_STT,
-                                                       self.get_live("lang"), vocab,
+                                                       lang, vocab,
                                                        timeout=6 + min(dur, STT_PART_S) / 10,
-                                                       home=LANG_GET()))
+                                                       home=LANG_GET(), segments=segments))
+                        timings.append(segments)
                     if len(parts) > 1:
                         self.log("voice: groq stt in %d parts" % len(parts))
                     transcript = " ".join(t.strip() for t in trs)
@@ -1498,9 +1539,28 @@ class VoiceController:
                      % (probe.get("uia"), probe.get("ctrl"), probe.get("cls"), editable,
                         len(sel or "")))
             glossary = self.get_live("stt_prompt")
+            original = text
+            repair_note = ""
+            if heard and not sel and dur >= 12 and lang == "ru" and not ve.transform_requested(text):
+                target = vs.caret_info(s.fg)
+                fixed, repair_note = self._check_gaps(s.rec, parts, trs, timings)
+                if fixed:
+                    text = fixed
+                if repair_note:
+                    if s.cancelled or getattr(self, "sess", s) is not s:
+                        return
+                    # A local decode can take tens of seconds. If the user
+                    # changed fields, deliver to clipboard instead of typing.
+                    editable = bool(editable and target[0] and target == vs.caret_info(s.fg))
             text = ve.glossary_fix(text, glossary)
             answer, warn = False, ""
-            if not sel and not ve.transform_requested(text) and (
+            if repair_note:
+                # The local replacement stays local. Don't run another cleanup
+                # or treat any newly heard instruction as a spoken command.
+                result = text
+                if s.runner:
+                    s.runner.cancel()
+            elif not sel and not ve.transform_requested(text) and (
                     not self.get_live("cleanup") or gm_clean):
                 if gm_clean and self.get_live("cleanup"):
                     result, answer = ve.split_answer(gm_clean)
@@ -1530,12 +1590,18 @@ class VoiceController:
             if not result.strip():
                 self._post("final", state="nothing", title=V("o_nothing"))
                 return
-            how = self._deliver(s, result, bool(editable) and not answer, typing_ok=not answer)
+            how = self._deliver(s, result, bool(editable) and not answer,
+                                typing_ok=not answer and not bool(repair_note))
             if answer:
                 how = "answer"
-            self._history_add(result, how, raw=text if text.strip() != result.strip() else "", audio=audio, epoch=epoch)
+            history_source = original if repair_note else text
+            self._history_add(result, how, raw=history_source if history_source.strip() != result.strip() else "",
+                              audio=audio, epoch=epoch)
             title = {"pasted": V("o_pasted"), "copied": V("o_copied_paste"), "answer": V("o_answer")}[how]
-            self._post("final", state=how, title=warn or title, sub=result)
+            if repair_note:
+                self._post("final", state=how, title=repair_note, sub=title, label=True)
+            else:
+                self._post("final", state=how, title=warn or title, sub=result)
             self.log("voice: done %s in %.1fs" % (how, time.time() - s.t0))
         except ve.VoiceError as ex:
             msg = str(ex)

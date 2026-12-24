@@ -1,5 +1,5 @@
-## HDContainer 1.22.5
+## HDContainer 1.22.6
 
-- Ordinary dictation keeps the recognized words after glossary corrections if the editor changes wording, word order, numbers or negations. Spoken commands and edits to selected text are still available.
-- Trimming keeps more of the quiet speech at the beginning and end of a recording, even after a loud sound. This adds no extra requests.
-- With dictation history enabled, up to 20 full recordings are now stored locally, including failed attempts. The latest long recording is still kept separately. Clear history to remove the recordings or turn history off to stop new saves.
+- Russian dictation now checks Groq transcripts for likely missing passages. An installed local Whisper model can recover a passage when the text on both sides matches. This uses the CPU only on suspicious recordings and can take tens of seconds.
+- The local check uses no additional cloud requests. No model is downloaded automatically. The original transcript is kept alongside a repaired result when history is enabled.
+- If the passage cannot be confirmed, the original transcript is kept with a warning. Spoken transformations and edits to selected text are unchanged.
