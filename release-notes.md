@@ -1,5 +1,5 @@
-## HDContainer 1.22.4
+## HDContainer 1.22.5
 
-- Dictation can now keep the recognized text if cleanup returns a refusal, an answer, or a substantially different message. This check runs locally.
-- During ordinary dictation, glossary terms are checked again after cleanup so the editor cannot silently undo a listed correction.
-- With history enabled, the latest full audio is saved as `voice_last.wav` alongside the existing long recording. Clearing dictation history removes both audio files.
+- Ordinary dictation keeps the recognized words after glossary corrections if the editor changes wording, word order, numbers or negations. Spoken commands and edits to selected text are still available.
+- Trimming keeps more of the quiet speech at the beginning and end of a recording, even after a loud sound. This adds no extra requests.
+- With dictation history enabled, up to 20 full recordings are now stored locally, including failed attempts. The latest long recording is still kept separately. Clear history to remove the recordings or turn history off to stop new saves.

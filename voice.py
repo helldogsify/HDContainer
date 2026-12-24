@@ -82,12 +82,13 @@ VSTR = {
     "hk_plain": {"en": "A plain key can't be the hotkey: it would stop working everywhere. Use a combination (Ctrl/Alt/Shift/Win + key), a single Alt/Ctrl/Shift/Win, or an F-key.", "ru": "Одиночная клавиша не может быть горячей: она перестала бы работать везде. Используйте сочетание (Ctrl/Alt/Shift/Win + клавиша), одиночный Alt/Ctrl/Shift/Win или F-клавишу.", "es": "Una tecla sola no puede ser el atajo: dejaría de funcionar en todas partes. Usa una combinación (Ctrl/Alt/Shift/Win + tecla), un Alt/Ctrl/Shift/Win solo o una tecla F.", "pt": "Uma tecla sozinha não pode ser o atalho: ela deixaria de funcionar em todo lugar. Use uma combinação (Ctrl/Alt/Shift/Win + tecla), um Alt/Ctrl/Shift/Win sozinho ou uma tecla F.", "de": "Eine einzelne Taste kann nicht die Hotkey sein: sie würde überall nicht mehr funktionieren. Nutze eine Kombination (Strg/Alt/Umschalt/Win + Taste), ein einzelnes Alt/Strg/Umschalt/Win oder eine F-Taste.", "fr": "Une touche seule ne peut pas être le raccourci : elle ne fonctionnerait plus nulle part. Utilise une combinaison (Ctrl/Alt/Maj/Win + touche), un Alt/Ctrl/Maj/Win seul ou une touche F.", "zh": "单个按键不能作为热键：它将在所有地方失效。请使用组合键（Ctrl/Alt/Shift/Win + 键）、单独的 Alt/Ctrl/Shift/Win 或 F 键。"},
     "hist_menu": {"en": "Dictation history", "ru": "История диктовок", "es": "Historial de dictados", "pt": "Histórico de ditados", "de": "Diktierverlauf", "fr": "Historique des dictées", "zh": "听写历史"},
     "o_original": {"en": "Original transcript kept", "ru": "Оставлен исходный текст", "es": "Se conservó la transcripción original", "pt": "Transcrição original mantida", "de": "Originaltext beibehalten", "fr": "Transcription originale conservée", "zh": "已保留原始转写"},
-    "hist_audio": {"en": "Also saves the latest recording and the last long one (60 s+) locally. Clearing history deletes both.", "ru": "На этом ПК также сохраняются последняя запись и последняя длинная запись (от 60 с). При очистке истории обе удаляются.", "es": "También guarda en este equipo la última grabación y la última larga (60 s o más). Al borrar el historial se eliminan ambas.", "pt": "Salva também neste PC a última gravação e a última longa (60 s ou mais). Limpar o histórico apaga ambas.", "de": "Auch die letzte Aufnahme und die letzte lange Aufnahme (ab 60 s) werden lokal gespeichert. Beim Löschen des Verlaufs werden beide entfernt.", "fr": "Le dernier enregistrement et le dernier enregistrement long (60 s ou plus) sont aussi conservés sur ce PC. Effacer l’historique supprime les deux.", "zh": "同时在本机保存最近一次录音和最近一次长录音（至少 60 秒）。清除历史记录会删除这两份录音。"},
+    "hist_audio": {"en": "This PC keeps up to 20 full recordings plus the last long one (60 s+). Clearing history deletes them all.", "ru": "На этом ПК хранятся до 20 полных записей и отдельно последняя длинная (от 60 с). Очистка истории удаляет их все.", "es": "Se guardan hasta 20 grabaciones completas y la última larga (60 s o más) en este equipo. Borrar el historial las elimina todas.", "pt": "Este PC guarda até 20 gravações completas e a última longa (60 s ou mais). Limpar o histórico apaga todas.", "de": "Dieser PC speichert bis zu 20 vollständige Aufnahmen und die letzte lange (ab 60 s). Beim Löschen des Verlaufs werden alle entfernt.", "fr": "Ce PC conserve jusqu’à 20 enregistrements complets et le dernier long (60 s ou plus). Effacer l’historique les supprime tous.", "zh": "本机最多保留最近 20 次完整录音，另存最近一次长录音（至少 60 秒）。清除历史记录会删除所有录音。"},
     "hist_empty": {"en": "No dictations yet.", "ru": "Диктовок пока нет.", "es": "Aún no hay dictados.", "pt": "Ainda não há ditados.", "de": "Noch keine Diktate.", "fr": "Aucune dictée pour l'instant.", "zh": "还没有听写记录。"},
     "hist_nomatch": {"en": "Nothing matches.", "ru": "Ничего не найдено.", "es": "Sin coincidencias.", "pt": "Nada encontrado.", "de": "Keine Treffer.", "fr": "Aucun résultat.", "zh": "没有匹配项。"},
     "hist_search": {"en": "Search…", "ru": "Поиск…", "es": "Buscar…", "pt": "Pesquisar…", "de": "Suchen…", "fr": "Rechercher…", "zh": "搜索…"},
     "hist_clear": {"en": "Clear history", "ru": "Очистить историю", "es": "Borrar historial", "pt": "Limpar histórico", "de": "Verlauf löschen", "fr": "Effacer l'historique", "zh": "清空历史"},
     "hist_clear_q": {"en": "Delete all saved dictations?", "ru": "Удалить все сохранённые диктовки?", "es": "¿Eliminar todos los dictados guardados?", "pt": "Excluir todos os ditados salvos?", "de": "Alle gespeicherten Diktate löschen?", "fr": "Supprimer toutes les dictées enregistrées ?", "zh": "删除所有已保存的听写记录？"},
+    "hist_busy": {"en": "Some recordings could not be removed. Close open audio files and try again.", "ru": "Не все записи удалось удалить. Закройте открытые аудиофайлы и повторите попытку.", "es": "No se pudieron borrar todas las grabaciones. Cierra los archivos de audio e inténtalo de nuevo.", "pt": "Não foi possível excluir todas as gravações. Feche os arquivos de áudio e tente novamente.", "de": "Einige Aufnahmen konnten nicht gelöscht werden. Schließen Sie offene Audiodateien und versuchen Sie es erneut.", "fr": "Certains enregistrements n’ont pas pu être supprimés. Fermez les fichiers audio et réessayez.", "zh": "部分录音无法删除。请关闭打开的音频文件后重试。"},
     "hist_keep": {"en": "Keep dictation history", "ru": "Сохранять историю диктовок", "es": "Guardar el historial de dictados", "pt": "Manter histórico de ditados", "de": "Diktierverlauf speichern", "fr": "Conserver l'historique des dictées", "zh": "保存听写历史"},
     "hist_note": {"en": "The last %d results are kept on this PC only (%s), so a text that was pasted into the wrong place or lost from the clipboard can be copied again.", "ru": "Последние %d результатов хранятся только на этом ПК (%s): текст, который вставился не туда или пропал из буфера, можно скопировать снова.", "es": "Los últimos %d resultados se guardan solo en este PC (%s): un texto pegado en el lugar equivocado o perdido del portapapeles se puede copiar de nuevo.", "pt": "Os últimos %d resultados ficam apenas neste PC (%s): um texto colado no lugar errado ou perdido da área de transferência pode ser copiado de novo.", "de": "Die letzten %d Ergebnisse bleiben nur auf diesem PC (%s): ein falsch eingefügter oder aus der Zwischenablage verlorener Text lässt sich erneut kopieren.", "fr": "Les %d derniers résultats restent sur ce PC uniquement (%s) : un texte collé au mauvais endroit ou perdu du presse-papiers peut être copié à nouveau.", "zh": "最近 %d 条结果仅保存在本机（%s）：粘贴错位置或从剪贴板丢失的文本可以再次复制。"},
     "hist_open": {"en": "Open history", "ru": "Открыть историю", "es": "Abrir historial", "pt": "Abrir histórico", "de": "Verlauf öffnen", "fr": "Ouvrir l'historique", "zh": "打开历史"},
@@ -230,6 +231,7 @@ DEFAULTS = {
 }
 HISTORY_MAX = 200
 AUDIO_FILES = ("voice_last.wav", "voice_last_long.wav")
+AUDIO_ARCHIVE = tuple("voice_history_%02d.wav" % i for i in range(1, 20))
 SECRET_KEYS = {"stt_key", "an_key", "oa_key", "share_token", "rm_key", "gm_key", "gm_key_rm", "gq_key", "gq_key_rm"}
 
 # ---------------------------------------------------------------------------
@@ -807,6 +809,8 @@ CONSOLE_CLASSES = {"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "mintt
 
 
 class VoiceController:
+    _history_epoch = 0
+
     def __init__(self, app, get_lang, log, local_dir):
         global LANG_GET
         LANG_GET = get_lang
@@ -833,6 +837,7 @@ class VoiceController:
         self.register_hotkey()
         self.history_file = os.path.join(local_dir, "voice_history.json")
         self._hist_lock = threading.Lock()
+        self._remove_audio_temps()
         self.history = self._history_load()     # [{"t","text","how","raw"}], старые первыми
         self.hist_win = None
         self.share = None
@@ -1333,7 +1338,43 @@ class VoiceController:
         st = os.stat(path)
         return [st.st_ino, st.st_mtime_ns, st.st_size]
 
-    def _keep_audio(self, rec, wav):
+    def _replace_capture(self, tmp, path):
+        # Caller holds _hist_lock. Rename on the same volume preserves the
+        # file index stored in history, including entries from older versions.
+        if not os.path.exists(path):
+            os.replace(tmp, path)
+            return
+        oldest = None
+        for name in AUDIO_ARCHIVE:
+            slot = os.path.join(os.path.dirname(path), name)
+            try:
+                stamp = os.stat(slot).st_mtime_ns
+            except FileNotFoundError:
+                break
+            if oldest is None or stamp < oldest[0]:
+                oldest = stamp, slot
+        else:
+            slot = oldest[1]
+        os.replace(path, slot)
+        try:
+            os.replace(tmp, path)
+        except OSError:
+            os.replace(slot, path)
+            raise
+
+    def _remove_audio_temps(self):
+        ok = True
+        for name in AUDIO_FILES:
+            try:
+                os.remove(os.path.join(os.path.dirname(self.history_file), name + ".tmp"))
+            except FileNotFoundError:
+                pass
+            except OSError as ex:
+                self.log("voice: audio temp cleanup failed: %r" % ex)
+                ok = False
+        return ok
+
+    def _keep_audio(self, rec, wav, epoch):
         """Save the full capture before recognition, even if STT later fails.
         Keep the existing long-recording slot independent of short dictations."""
         saved = {}
@@ -1351,8 +1392,11 @@ class VoiceController:
                     with open(tmp, "wb") as f:
                         f.write(wav)
                 with self._hist_lock:
-                    if self.get_live("history"):
-                        os.replace(tmp, path)
+                    if epoch == self._history_epoch and self.get_live("history"):
+                        if name == "voice_last.wav":
+                            self._replace_capture(tmp, path)
+                        else:
+                            os.replace(tmp, path)
                         saved[name] = self._audio_identity(path)
             except Exception as ex:
                 self.log("voice: saving %s failed: %r" % (name, ex))
@@ -1366,25 +1410,30 @@ class VoiceController:
         return saved
 
     def _remove_audio(self, saved=None):
-        # Only fixed filenames are allowed. Older entries must never remove
-        # the newer recording that has since replaced their own.
-        for name in AUDIO_FILES:
+        # Only app-owned names. A rotated capture still has its original
+        # identity, even though its name is no longer voice_last.wav.
+        ok = True
+        for name in AUDIO_FILES + AUDIO_ARCHIVE:
+            key = "voice_last.wav" if name in AUDIO_ARCHIVE else name
             path = os.path.join(os.path.dirname(self.history_file), name)
             try:
-                if saved is None or (name in saved and saved[name] == self._audio_identity(path)):
+                if saved is None or (key in saved and saved[key] == self._audio_identity(path)):
                     os.remove(path)
             except FileNotFoundError:
                 pass
             except OSError as ex:
                 self.log("voice: removing %s failed: %r" % (name, ex))
+                ok = False
+        return ok
 
     def _pipeline(self, s):
         t0 = time.time()
         text = ""
         audio = {}
+        epoch = self._history_epoch
         try:
             wav = s.rec.wav_bytes()
-            audio = self._keep_audio(s.rec, wav)
+            audio = self._keep_audio(s.rec, wav, epoch)
             self.log("voice: after trim %.2fs" % s.rec.sent_duration)
             gm_clean = None
             heard = False
@@ -1451,7 +1500,7 @@ class VoiceController:
             glossary = self.get_live("stt_prompt")
             text = ve.glossary_fix(text, glossary)
             answer, warn = False, ""
-            if not sel and not ve.COMMAND_HINT.search(text) and (
+            if not sel and not ve.transform_requested(text) and (
                     not self.get_live("cleanup") or gm_clean):
                 if gm_clean and self.get_live("cleanup"):
                     result, answer = ve.split_answer(gm_clean)
@@ -1484,7 +1533,7 @@ class VoiceController:
             how = self._deliver(s, result, bool(editable) and not answer, typing_ok=not answer)
             if answer:
                 how = "answer"
-            self._history_add(result, how, raw=text if text.strip() != result.strip() else "", audio=audio)
+            self._history_add(result, how, raw=text if text.strip() != result.strip() else "", audio=audio, epoch=epoch)
             title = {"pasted": V("o_pasted"), "copied": V("o_copied_paste"), "answer": V("o_answer")}[how]
             self._post("final", state=how, title=warn or title, sub=result)
             self.log("voice: done %s in %.1fs" % (how, time.time() - s.t0))
@@ -1492,7 +1541,7 @@ class VoiceController:
             msg = str(ex)
             self.log("voice error: %s" % msg)
             if text:
-                self._history_add(text, "error", audio=audio)     # распознанное не теряем
+                self._history_add(text, "error", audio=audio, epoch=epoch)     # распознанное не теряем
             if msg in ("model_missing", "claude_missing"):
                 self._post("final", state="setup", title=V("o_setup"), sub=V("o_click"), clickable=True)
             else:
@@ -1500,7 +1549,7 @@ class VoiceController:
         except Exception as ex:
             self.log("voice pipeline crash:\n" + traceback.format_exc())
             if text:
-                self._history_add(text, "error", audio=audio)
+                self._history_add(text, "error", audio=audio, epoch=epoch)
             self._post("final", state="error", title=V("o_err"), sub=repr(ex)[:120], clickable=True)
         finally:
             s.cancelled = True        # a prewarm still starting its runner kills it itself
@@ -1635,11 +1684,13 @@ class VoiceController:
         except Exception as ex:
             self.log("voice history save: %r" % ex)
 
-    def _history_add(self, text, how, raw="", audio=None):
+    def _history_add(self, text, how, raw="", audio=None, epoch=None):
         # зовётся из потока обработки — под замком; окно истории обновится само
         if not self.get_live("history") or not (text or "").strip():
             return
         with self._hist_lock:
+            if epoch is not None and epoch != self._history_epoch:
+                return
             entry = {"t": time.time(), "text": text, "how": how, "raw": raw or ""}
             if audio:
                 entry["audio"] = audio
@@ -1649,23 +1700,33 @@ class VoiceController:
         # окно истории обновит _pump при событии "final" (root.after из чужого
         # потока звать нельзя)
 
+    def _history_removed(self, ok):
+        self._history_refresh()
+        if not ok:
+            from tkinter import messagebox
+            messagebox.showwarning(V("hist_menu"), V("hist_busy"), parent=self.hist_win)
+
     def _history_delete(self, entry):
+        ok = True
         with self._hist_lock:
             if entry in self.history:
-                self.history.remove(entry)
                 if isinstance(entry.get("audio"), dict):
-                    self._remove_audio(entry["audio"])
+                    ok = self._remove_audio(entry["audio"])
+                if ok:
+                    self.history.remove(entry)
             self._history_save()
-        self._history_refresh()
+        self._history_removed(ok)
 
     def _history_clear(self):
         if not self.app._ask_yesno(V("hist_menu"), V("hist_clear_q")):
             return
         with self._hist_lock:
+            self._history_epoch += 1
             self.history = []
-            self._remove_audio()
+            ok = self._remove_audio()
+            ok = self._remove_audio_temps() and ok
             self._history_save()
-        self._history_refresh()
+        self._history_removed(ok)
 
     def _history_refresh(self):
         w = self.hist_win

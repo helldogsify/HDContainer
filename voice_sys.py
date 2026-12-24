@@ -845,12 +845,20 @@ class Recorder:
         n = len(self.chunks)
         if not n:
             return 0, 0
-        thr = max(0.004, self.peak_rms * 0.12)
+        # A single loud click must not set the cutoff for quiet speech.
+        # Use the old threshold to locate the main speech, then keep softer
+        # syllables on either side. Require two frames to ignore isolated clicks.
+        thr = max(0.004, min(0.012, self.peak_rms * 0.12))
         loud = [i for i, r in enumerate(self.chunk_rms) if r >= thr]
         if not loud:
             return 0, n
+        soft = min(0.002, thr * 0.3)
+        first, last = loud[0], loud[-1]
+        for i in range(n - 1):
+            if min(self.chunk_rms[i], self.chunk_rms[i + 1]) >= soft:
+                first, last = min(first, i), max(last, i + 1)
         padn = int(pad / (self.CHUNK / 2.0 / self.RATE))
-        return max(0, loud[0] - padn), min(n, loud[-1] + 1 + padn)
+        return max(0, first - padn), min(n, last + 1 + padn)
 
     def save_original(self, path):
         """Stream the untrimmed capture without altering the STT duration."""
